@@ -36,6 +36,16 @@ object WatchProgressRules {
             .minByOrNull { it.number }
         return nextSeason?.number?.let { it to 1 } ?: (selected to 1)
     }
+    fun nextAfter(target: WatchTarget, episodes: List<EpisodeItem>, seasons: List<SeasonInfo>,
+        watched: Set<Pair<Int, Int>>): WatchTarget? {
+        val currentSeason = target.season ?: return null
+        val currentEpisode = target.episode ?: return null
+        val nextEpisode = episodes.asSequence().filter { it.season == currentSeason && it.number > currentEpisode }
+            .sortedBy { it.number }.firstOrNull { (it.season to it.number) !in watched }
+        if (nextEpisode != null) return WatchTarget(target.item, nextEpisode.season, nextEpisode.number, nextEpisode.title, nextEpisode.imageUrl)
+        val nextSeason = seasons.filter { it.number > currentSeason && it.episodeCount > 0 }.minByOrNull { it.number } ?: return null
+        return WatchTarget(target.item, nextSeason.number, 1)
+    }
     fun valid(target: WatchTarget): Boolean = target.item.id.matches(
         if (target.item.source != CatalogSource.CINEMETA) Regex("[0-9]{1,12}") else Regex("tt[0-9]{5,12}")
     ) && target.item.title.length in 1..500 && when (target.item.type) {

@@ -15,6 +15,7 @@ data class VideoUiState(
     val speed: Float = 1f,
     val error: String? = null,
     val animeEpisode: Boolean = false,
+    val animeMedia: Boolean = false,
     val opening: OpeningInterval? = null,
     val audioTracks: List<PlayerTrackOption> = emptyList(),
     val subtitleTracks: List<PlayerTrackOption> = emptyList(),
@@ -25,7 +26,11 @@ data class VideoUiState(
     val volume: Float = 1f,
     val episodeLabel: String = "",
     val posterUrl: String? = null,
-    val overview: String = ""
+    val overview: String = "",
+    val ended: Boolean = false,
+    val syncingProgress: Boolean = false,
+    val progressSyncMessage: String? = null,
+    val nextEpisodeTarget: String? = null
 )
 
-enum class VideoAction { TOGGLE_PLAY, REWIND, FORWARD, RETRY, FIND_SOURCES, CLOSE, ROTATE, SKIP_OPENING, SKIP_ENDING }
+enum class VideoAction { TOGGLE_PLAY, REWIND, FORWARD, RETRY, FIND_SOURCES, CLOSE, ROTATE, SKIP_OPENING, SKIP_ENDING, SYNC_PROGRESS, NEXT_EPISODE }

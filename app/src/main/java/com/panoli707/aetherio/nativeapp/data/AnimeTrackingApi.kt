@@ -155,7 +155,7 @@ internal class AnimeTrackingApi(
         val entries = mutableListOf<AnimeEntry>()
         var offset = 0
         do {
-            val json = request(Request.Builder().url("$malUrl/users/@me/animelist?fields=list_status,num_episodes,media_type,main_picture&limit=1000&offset=$offset&nsfw=true"), token)
+            val json = request(Request.Builder().url("$malUrl/users/@me/animelist?fields=list_status,num_episodes,media_type,status,main_picture&limit=1000&offset=$offset&nsfw=true"), token)
             val data = json.getJSONArray("data")
             for (i in 0 until data.length()) entries.add(malEntry(data.getJSONObject(i)))
             if (json.optJSONObject("paging")?.optString("next").isNullOrEmpty()) break
@@ -182,12 +182,14 @@ internal class AnimeTrackingApi(
     }
     suspend fun current(service: AnimeService, token: String, entry: AnimeEntry): AnimeEntry {
         return if (service == AnimeService.ANILIST) {
-            val media = graph("""query(${'$'}id:Int!) { Media(id:${'$'}id,type:ANIME) { isFavourite mediaListEntry { id status progress score(format:POINT_100) } } }""",
+            val media = graph("""query(${'$'}id:Int!) { Media(id:${'$'}id,type:ANIME) { isFavourite status episodes mediaListEntry { id status progress score(format:POINT_100) } } }""",
                 JSONObject().put("id", entry.id), token).getJSONObject("Media")
-            applyAniStatus(entry.copy(favorite = media.optBoolean("isFavourite", entry.favorite)), media.optJSONObject("mediaListEntry"))
+            applyAniStatus(entry.copy(favorite = media.optBoolean("isFavourite", entry.favorite), episodes = media.optInt("episodes", entry.episodes),
+                airingFinished = media.optString("status") == "FINISHED"), media.optJSONObject("mediaListEntry"))
         } else {
-            val row = request(Request.Builder().url("$malUrl/anime/${entry.id}?fields=my_list_status"), token).optJSONObject("my_list_status")
-            applyMalStatus(entry, row)
+            val media = request(Request.Builder().url("$malUrl/anime/${entry.id}?fields=my_list_status,status,num_episodes"), token)
+            applyMalStatus(entry.copy(episodes = media.optInt("num_episodes", entry.episodes),
+                airingFinished = media.optString("status") == "finished_airing"), media.optJSONObject("my_list_status"))
         }
     }
     suspend fun update(service: AnimeService, token: String, entry: AnimeEntry, status: AnimeStatus, progress: Int, score: Double): AnimeEntry {
@@ -202,6 +204,24 @@ internal class AnimeTrackingApi(
                 .add("num_watched_episodes", progress.toString()).add("score", kotlin.math.round(score / 10).toInt().toString()).build()
             val row = request(Request.Builder().url("$malUrl/anime/${entry.id}/my_list_status").patch(body), token)
             return applyMalStatus(entry, row)
+        }
+    }
+    /** Update only the watched-episode counter; preserve the remote score and list status. */
+    suspend fun updateProgress(service: AnimeService, token: String, entry: AnimeEntry, progress: Int, status: AnimeStatus?): AnimeEntry {
+        require(progress in 0..100_000 && (entry.episodes <= 0 || progress <= entry.episodes))
+        return if (service == AnimeService.ANILIST) {
+            val statusType = if (status == null) "" else ",${'$'}status:MediaListStatus"
+            val statusArg = if (status == null) "" else ",status:${'$'}status"
+            val variables = JSONObject().put("id", entry.id).put("progress", progress).also { if (status != null) it.put("status", status.aniList) }
+            val row = graph("""mutation(${'$'}id:Int!,${'$'}progress:Int!$statusType) { SaveMediaListEntry(mediaId:${'$'}id,progress:${'$'}progress$statusArg) { id status progress score(format:POINT_100) } }""",
+                variables, token).getJSONObject("SaveMediaListEntry")
+            applyAniStatus(entry, row)
+        } else {
+            val body = FormBody.Builder().add("num_watched_episodes", progress.toString()).also { form ->
+                if (status != null) form.add("status", status.mal).add("is_rewatching", (status == AnimeStatus.REWATCHING).toString())
+            }.build()
+            val row = request(Request.Builder().url("$malUrl/anime/${entry.id}/my_list_status").patch(body), token)
+            applyMalStatus(entry, row).let { if (row.optString("status").isBlank()) it.copy(status = status ?: entry.status) else it }
         }
     }
     suspend fun remove(service: AnimeService, token: String, entry: AnimeEntry) {
@@ -227,7 +247,7 @@ internal class AnimeTrackingApi(
         }
     }
     companion object {
-        private const val MEDIA = "id idMal title { userPreferred } coverImage { large } bannerImage format episodes isFavourite"
+        private const val MEDIA = "id idMal title { userPreferred } coverImage { large } bannerImage format episodes status isFavourite"
         private fun image(raw: String?) = CatalogJson.image(raw)
         private fun applyAniStatus(entry: AnimeEntry, row: JSONObject?): AnimeEntry = entry.copy(
             listEntryId = row?.optInt("id")?.takeIf { it > 0 } ?: entry.listEntryId,
@@ -239,7 +259,8 @@ internal class AnimeTrackingApi(
         internal fun aniEntry(media: JSONObject): AnimeEntry = AnimeEntry(media.getInt("id"), media.getInt("id"),
             media.optInt("idMal").takeIf { it > 0 }, media.getJSONObject("title").getString("userPreferred").take(500),
             image(media.optJSONObject("coverImage")?.optString("large")), image(media.optString("bannerImage")),
-            media.optString("format") == "MOVIE", media.optInt("episodes").coerceIn(0, 100_000), favorite = media.optBoolean("isFavourite"))
+            media.optString("format") == "MOVIE", media.optInt("episodes").coerceIn(0, 100_000), favorite = media.optBoolean("isFavourite"),
+            airingFinished = media.optString("status") == "FINISHED")
         internal fun malEntry(raw: JSONObject): AnimeEntry {
             val node = raw.getJSONObject("node")
             val status = raw.optJSONObject("list_status") ?: JSONObject()
@@ -247,7 +268,8 @@ internal class AnimeTrackingApi(
                 image(node.optJSONObject("main_picture")?.optString("large")) ?: image(node.optJSONObject("main_picture")?.optString("medium")),
                 movie = node.optString("media_type") == "movie", episodes = node.optInt("num_episodes").coerceIn(0, 100_000),
                 progress = status.optInt("num_episodes_watched").coerceIn(0, 100_000), score = status.optInt("score").coerceIn(0, 10) * 10.0,
-                status = if (status.optBoolean("is_rewatching")) AnimeStatus.REWATCHING else AnimeStatus.entries.firstOrNull { it.mal == status.optString("status") })
+                status = if (status.optBoolean("is_rewatching")) AnimeStatus.REWATCHING else AnimeStatus.entries.firstOrNull { it.mal == status.optString("status") },
+                airingFinished = node.optString("status") == "finished_airing")
         }
     }
 }

@@ -179,7 +179,7 @@ internal fun ScreenHeader(title: String, onBack: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (onBack != null) RoundAction("Volver", Icons.Default.ArrowBack, onBack)
-        Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+        if (title.isNotEmpty()) Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
     }
 }
 
@@ -228,14 +228,15 @@ internal fun LoadingRow(label: String) {
 @Composable
 internal fun FloatingNavigation(tab: String, collapsed: Boolean, onTab: (String) -> Unit, onSearch: () -> Unit,
     modifier: Modifier = Modifier) {
-    val glassAlpha = if (TransparentControlsEnabled) .24f else .97f
+    val glassAlpha = if (TransparentControlsEnabled) .55f else .97f
+    val glassBorderAlpha = if (TransparentControlsEnabled) .32f else .12f
     val glass = Brush.linearGradient(listOf(Panel.copy(alpha = glassAlpha), RaisedPanel.copy(alpha = glassAlpha)))
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val itemWidth = ((maxWidth - 118.dp) / 4).coerceIn(48.dp, 70.dp)
         Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.shadow(18.dp, CircleShape).clip(CircleShape).background(glass)
-                .border(1.dp, Cream.copy(alpha = .20f), CircleShape).animateContentSize().padding(5.dp),
+            Row(Modifier.shadow(8.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)).background(glass)
+                .border(1.dp, Cream.copy(alpha = glassBorderAlpha), RoundedCornerShape(24.dp)).animateContentSize().padding(5.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 NavigationItem("Inicio", Icons.Default.Home, tab == "home", collapsed, itemWidth) { onTab("home") }
                 if (!collapsed) {
@@ -245,8 +246,8 @@ internal fun FloatingNavigation(tab: String, collapsed: Boolean, onTab: (String)
                 }
             }
             IconButton(onClick = onSearch, modifier = Modifier.padding(start = 10.dp).size(58.dp)
-                .shadow(18.dp, CircleShape).clip(CircleShape).background(glass)
-                .border(1.dp, Cream.copy(alpha = .20f), CircleShape)) {
+                .shadow(8.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp)).background(glass)
+                .border(1.dp, Cream.copy(alpha = glassBorderAlpha), RoundedCornerShape(22.dp))) {
                 Icon(Icons.Default.Search, "Buscar", modifier = Modifier.size(28.dp))
             }
         }
@@ -256,11 +257,12 @@ internal fun FloatingNavigation(tab: String, collapsed: Boolean, onTab: (String)
 @Composable
 private fun NavigationItem(label: String, icon: ImageVector, selected: Boolean, compact: Boolean, width: Dp, onClick: () -> Unit) {
     Column(Modifier.width(if (compact) 48.dp else width).height(if (compact) 48.dp else 54.dp)
-        .clip(CircleShape).background(if (selected) AccentContainer.copy(alpha = if (TransparentControlsEnabled) .42f else 1f) else Color.Transparent)
+        .clip(RoundedCornerShape(18.dp)).background(if (selected) AccentContainer else Color.Transparent)
         .clickable(role = Role.Tab, onClick = onClick).semantics(mergeDescendants = true) { this.selected = selected },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Icon(icon, if (compact) label else null, Modifier.size(23.dp), tint = if (selected) Accent else Muted)
-        if (!compact) Text(label, color = if (selected) Accent else Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+         if (!compact) Text(label, color = if (selected) Accent else Muted, style = MaterialTheme.typography.labelSmall,
+             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp, start = 4.dp, end = 4.dp))
     }
 }
 

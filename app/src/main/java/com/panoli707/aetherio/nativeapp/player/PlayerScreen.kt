@@ -158,6 +158,16 @@ fun PlayerScreen(
                         if (canChangeSource) PlayerButton(Icons.Rounded.SwapHoriz, "Cambiar fuente", glass = true) {
                             act(VideoAction.FIND_SOURCES)
                         }
+                        if (state.ended && state.animeMedia) PlayerButton(Icons.Rounded.Refresh,
+                            if (state.syncingProgress) "Sincronizando progreso" else "Reintentar sincronización",
+                            enabled = !state.syncingProgress, glass = true) { act(VideoAction.SYNC_PROGRESS) }
+                    }
+                    if (state.ended && state.nextEpisodeTarget != null) {
+                        Button(onClick = { act(VideoAction.NEXT_EPISODE) }, modifier = Modifier.align(Alignment.Center)) {
+                            Icon(Icons.Rounded.SkipNext, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Siguiente episodio")
+                        }
                     }
                     Row(Modifier.align(Alignment.TopEnd).width(if (wide) 220.dp else 172.dp)
                         .glass(videoOverlay = true).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -182,6 +192,11 @@ fun PlayerScreen(
                         }
                     }
                 } else if (chrome) {
+                    state.progressSyncMessage?.let { message ->
+                        Text(message, Modifier.align(Alignment.TopCenter).padding(top = 56.dp)
+                            .glass(RoundedCornerShape(12.dp), videoOverlay = true).padding(horizontal = 12.dp, vertical = 8.dp),
+                            color = Color.White, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
                     // Independent of the footer: transport stays at the actual video centre.
                     Row(Modifier.align(Alignment.Center).testTag("playerTransport"),
                         verticalAlignment = Alignment.CenterVertically,
@@ -330,10 +345,10 @@ private fun PlayerButton(
 }
 
 /** Translucency only: blurring the SurfaceView would blur controls, not the video behind them. */
-private fun Modifier.glass(shape: Shape = RoundedCornerShape(50), videoOverlay: Boolean = false) = clip(shape)
+private fun Modifier.glass(shape: Shape = RoundedCornerShape(14.dp), videoOverlay: Boolean = false) = clip(shape)
     .background(if (videoOverlay) Brush.linearGradient(listOf(Color.White.copy(alpha = .18f), Panel.copy(alpha = .24f)))
         else Brush.linearGradient(listOf(Panel.copy(alpha = GlassPanelAlpha), Panel.copy(alpha = GlassPanelAlpha))))
-    .border(1.dp, Color.White.copy(alpha = .28f), shape)
+    .border(1.dp, Color.White.copy(alpha = .16f), shape)
 
 @kotlin.OptIn(ExperimentalMaterial3Api::class)
 @Composable

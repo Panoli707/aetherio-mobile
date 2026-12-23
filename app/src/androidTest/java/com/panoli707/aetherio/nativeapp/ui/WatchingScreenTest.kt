@@ -76,7 +76,7 @@ class WatchingScreenTest {
             AetherioApp(state.value, UpdateState(),
                 onSelectMedia = { state.value = state.value.copy(selectedItem = it, detail = MediaDetail(it)) },
                 onToggleSaved = {}, onSearch = {}, onRetryHome = {}, onRetryDetail = {}, onSelectSeason = {},
-                onRenameProfile = {}, onOpenVideo = { _, _ -> }, onAddAddon = {}, onRemoveAddon = {},
+                onRenameProfile = {}, onOpenVideo = { _, _, _ -> }, onAddAddon = {}, onRemoveAddon = {},
                 onDesktopSourceToggle = { _, _ -> }, onRequestSources = { _, _, _ -> }, onDismissSources = {},
                 onPlaySource = { _, _ -> }, onUpdateAction = {}, onAutomaticUpdatesChange = {},
                 onLoadWatchingCalendar = { request, _ -> state.value = state.value.copy(animeCalendar =

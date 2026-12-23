@@ -13,9 +13,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowForward
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.LinearProgressIndicator
@@ -43,7 +40,8 @@ import java.util.Locale
 @Composable
 internal fun HomeScreen(state: AppState, scroll: LazyListState, pager: PagerState, active: Boolean,
     onSelect: (MediaItem) -> Unit, onCategory: (String) -> Unit, onRetry: () -> Unit,
-    onContinue: (WatchProgress) -> Unit = {}, onRetryAnime: () -> Unit = {}, onProfile: () -> Unit = {}) {
+    onContinue: (WatchProgress) -> Unit = {}, onRetryAnime: () -> Unit = {}, onProfile: () -> Unit = {},
+    profileAppearance: ProfileAppearance = ProfileAppearance()) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val heroes = state.homePreferences.visibleHeroes(state.heroes)
     var touching by remember { mutableStateOf(false) }
@@ -66,11 +64,11 @@ internal fun HomeScreen(state: AppState, scroll: LazyListState, pager: PagerStat
         }
     },
         contentPadding = PaddingValues(bottom = 110.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
-        if (heroes.isNotEmpty()) item(key = "hero") { HeroCarousel(heroes, pager, onSelect, onProfile) }
+        if (heroes.isNotEmpty()) item(key = "hero") { HeroCarousel(heroes, pager, onSelect, onProfile, profileAppearance) }
         else item(key = "heading") {
             Box(Modifier.fillMaxWidth()) {
                 ScreenHeader("Aetherio")
-                ProfileAction(onProfile, Modifier.align(Alignment.TopEnd))
+            ProfileAction(profileAppearance, onProfile, Modifier.align(Alignment.TopEnd))
             }
         }
         val continuing = WatchProgressRules.continuing(state.watchProgress)
@@ -146,7 +144,7 @@ internal fun HomeScreen(state: AppState, scroll: LazyListState, pager: PagerStat
 
 @Composable
 private fun HeroCarousel(heroes: List<MediaItem>, pager: PagerState, onSelect: (MediaItem) -> Unit,
-    onProfile: () -> Unit) {
+    onProfile: () -> Unit, profileAppearance: ProfileAppearance) {
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
     Column {
         Box {
@@ -167,12 +165,12 @@ private fun HeroCarousel(heroes: List<MediaItem>, pager: PagerState, onSelect: (
                             HeroMetadata(item)
                             if (item.overview.isNotBlank()) Text(item.overview, style = MaterialTheme.typography.bodyMedium,
                                 textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                color = Cream.copy(alpha = .9f))
+                                 color = Cream.copy(alpha = .9f))
                         }
                     }
                 }
             }
-             ProfileAction(onProfile, Modifier.align(Alignment.TopEnd))
+             ProfileAction(profileAppearance, onProfile, Modifier.align(Alignment.TopEnd))
         }
         if (heroes.size > 1) Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp)
             .semantics { contentDescription = "Destacado ${pager.currentPage.coerceIn(0, heroes.lastIndex) + 1} de ${heroes.size}" },
@@ -214,7 +212,11 @@ private fun HeroMetadata(item: MediaItem) {
 }
 
 @Composable
-private fun ProfileAction(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    RoundAction("Abrir perfil", Icons.Default.Person, onClick,
-        modifier.statusBarsPadding().padding(top = 12.dp, end = 18.dp).testTag("homeProfile"))
+private fun ProfileAction(appearance: ProfileAppearance, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier.statusBarsPadding().padding(top = 12.dp, end = 18.dp).size(56.dp)
+        .clip(CircleShape).background(Ink.copy(alpha = .78f)).clickable(onClick = onClick)
+        .semantics(mergeDescendants = true) { contentDescription = "Abrir perfil" }
+        .testTag("homeProfile"), contentAlignment = Alignment.Center) {
+        ProfileAvatar(appearance, Modifier.fillMaxSize())
+    }
 }

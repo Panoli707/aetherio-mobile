@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-12T00:00:00Z",
+  "title": "Design System: Aetherio Mobile",
+  "extensions": {
+    "colorMeta": {
+      "ink": { "role": "neutral", "displayName": "Fondo carbón", "tonalRamp": ["oklch(15% 0 0)", "oklch(26.4% 0 0)", "oklch(37.9% 0 0)", "oklch(49.3% 0 0)", "oklch(60.7% 0 0)", "oklch(72.1% 0 0)", "oklch(83.6% 0 0)", "oklch(95% 0 0)"] },
+      "panel": { "role": "neutral", "displayName": "Superficie gris", "tonalRamp": ["oklch(15% 0 0)", "oklch(26.4% 0 0)", "oklch(37.9% 0 0)", "oklch(49.3% 0 0)", "oklch(60.7% 0 0)", "oklch(72.1% 0 0)", "oklch(83.6% 0 0)", "oklch(95% 0 0)"] },
+      "raised-panel": { "role": "neutral", "displayName": "Superficie elevada", "tonalRamp": ["oklch(15% 0 0)", "oklch(26.4% 0 0)", "oklch(37.9% 0 0)", "oklch(49.3% 0 0)", "oklch(60.7% 0 0)", "oklch(72.1% 0 0)", "oklch(83.6% 0 0)", "oklch(95% 0 0)"] },
+      "highest-panel": { "role": "neutral", "displayName": "Superficie superior", "tonalRamp": ["oklch(15% 0 0)", "oklch(26.4% 0 0)", "oklch(37.9% 0 0)", "oklch(49.3% 0 0)", "oklch(60.7% 0 0)", "oklch(72.1% 0 0)", "oklch(83.6% 0 0)", "oklch(95% 0 0)"] },
+      "accent": { "role": "primary", "displayName": "Acento gris claro", "tonalRamp": ["oklch(15% 0.0018 286.3)", "oklch(26.4% 0.0030 286.3)", "oklch(37.9% 0.0037 286.3)", "oklch(49.3% 0.0040 286.3)", "oklch(60.7% 0.0038 286.3)", "oklch(72.1% 0.0031 286.3)", "oklch(83.6% 0.0020 286.3)", "oklch(95% 0.0006 286.3)"] },
+      "cream": { "role": "neutral", "displayName": "Texto principal", "tonalRamp": ["oklch(15% 0.0012 286.4)", "oklch(26.4% 0.0020 286.4)", "oklch(37.9% 0.0025 286.4)", "oklch(49.3% 0.0026 286.4)", "oklch(60.7% 0.0025 286.4)", "oklch(72.1% 0.0020 286.4)", "oklch(83.6% 0.0013 286.4)", "oklch(95% 0.0004 286.4)"] },
+      "muted": { "role": "neutral", "displayName": "Texto secundario", "tonalRamp": ["oklch(15% 0.0025 286.3)", "oklch(26.4% 0.0041 286.3)", "oklch(37.9% 0.0052 286.3)", "oklch(49.3% 0.0056 286.3)", "oklch(60.7% 0.0053 286.3)", "oklch(72.1% 0.0043 286.3)", "oklch(83.6% 0.0028 286.3)", "oklch(95% 0.0009 286.3)"] },
+      "accent-container": { "role": "primary", "displayName": "Contenedor seleccionado", "tonalRamp": ["oklch(15% 0.0023 286.2)", "oklch(26.4% 0.0037 286.2)", "oklch(37.9% 0.0047 286.2)", "oklch(49.3% 0.0051 286.2)", "oklch(60.7% 0.0048 286.2)", "oklch(72.1% 0.0039 286.2)", "oklch(83.6% 0.0025 286.2)", "oklch(95% 0.0008 286.2)"] },
+      "on-accent-container": { "role": "neutral", "displayName": "Texto sobre selección", "tonalRamp": ["oklch(15% 0.0012 286.4)", "oklch(26.4% 0.0020 286.4)", "oklch(37.9% 0.0025 286.4)", "oklch(49.3% 0.0026 286.4)", "oklch(60.7% 0.0025 286.4)", "oklch(72.1% 0.0020 286.4)", "oklch(83.6% 0.0013 286.4)", "oklch(95% 0.0004 286.4)"] },
+      "on-primary": { "role": "neutral", "displayName": "Texto sobre acción principal", "tonalRamp": ["oklch(15% 0 0)", "oklch(26.4% 0 0)", "oklch(37.9% 0 0)", "oklch(49.3% 0 0)", "oklch(60.7% 0 0)", "oklch(72.1% 0 0)", "oklch(83.6% 0 0)", "oklch(95% 0 0)"] },
+      "outline": { "role": "neutral", "displayName": "Borde", "tonalRamp": ["oklch(15% 0.0021 286.2)", "oklch(26.4% 0.0034 286.2)", "oklch(37.9% 0.0043 286.2)", "oklch(49.3% 0.0047 286.2)", "oklch(60.7% 0.0044 286.2)", "oklch(72.1% 0.0036 286.2)", "oklch(83.6% 0.0023 286.2)", "oklch(95% 0.0007 286.2)"] },
+      "divider": { "role": "neutral", "displayName": "Separador", "tonalRamp": ["oklch(15% 0.0023 286.2)", "oklch(26.4% 0.0037 286.2)", "oklch(37.9% 0.0047 286.2)", "oklch(49.3% 0.0050 286.2)", "oklch(60.7% 0.0047 286.2)", "oklch(72.1% 0.0039 286.2)", "oklch(83.6% 0.0025 286.2)", "oklch(95% 0.0008 286.2)"] },
+      "success": { "role": "secondary", "displayName": "Confirmación", "tonalRamp": ["oklch(15% 0.0472 159.3)", "oklch(26.4% 0.0767 159.3)", "oklch(37.9% 0.0965 159.3)", "oklch(49.3% 0.1039 159.3)", "oklch(60.7% 0.0981 159.3)", "oklch(72.1% 0.0798 159.3)", "oklch(83.6% 0.0513 159.3)", "oklch(95% 0.0163 159.3)"] },
+      "warning": { "role": "secondary", "displayName": "Advertencia", "tonalRamp": ["oklch(15% 0.0482 84.2)", "oklch(26.4% 0.0783 84.2)", "oklch(37.9% 0.0985 84.2)", "oklch(49.3% 0.1061 84.2)", "oklch(60.7% 0.1001 84.2)", "oklch(72.1% 0.0814 84.2)", "oklch(83.6% 0.0524 84.2)", "oklch(95% 0.0166 84.2)"] },
+      "error": { "role": "secondary", "displayName": "Error", "tonalRamp": ["oklch(15% 0.0404 26.8)", "oklch(26.4% 0.0658 26.8)", "oklch(37.9% 0.0827 26.8)", "oklch(49.3% 0.0891 26.8)", "oklch(60.7% 0.0841 26.8)", "oklch(72.1% 0.0684 26.8)", "oklch(83.6% 0.0440 26.8)", "oklch(95% 0.0139 26.8)"] },
+      "error-container": { "role": "secondary", "displayName": "Contenedor de error", "tonalRamp": ["oklch(15% 0.0244 17.8)", "oklch(26.4% 0.0396 17.8)", "oklch(37.9% 0.0498 17.8)", "oklch(49.3% 0.0537 17.8)", "oklch(60.7% 0.0507 17.8)", "oklch(72.1% 0.0412 17.8)", "oklch(83.6% 0.0265 17.8)", "oklch(95% 0.0084 17.8)"] }
+    },
+    "typographyMeta": {
+      "headline-large": { "displayName": "Cabecera principal", "purpose": "Cabeceras y punto de partida del fallback ajustado de DetailTitle; sans-serif nativa, sin fuente nueva." },
+      "body-large": { "displayName": "Cuerpo grande", "purpose": "Cuerpo y límite inferior del ajuste de DetailTitle; valores nativos en sp." }
+    },
+    "shadows": [
+      { "name": "floating-navigation", "value": "8dp", "purpose": "Elevación nativa observada en navegación y búsqueda flotantes; no es box-shadow CSS." }
+    ],
+    "breakpoints": [
+      { "name": "wide-native", "value": "600dp" },
+      { "name": "player-compact-height", "value": "360dp" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Reproducción principal de ficha",
+      "kind": "button",
+      "refersTo": "detail-play",
+      "description": "Fuente: ui/DetailScreen.kt, detailPrimaryPlay. Ilustración CSS del estado habilitado; no implementa selección de fuentes ni medición nativa.",
+      "html": "<button class=\"ds-detail-play\" type=\"button\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M8 5v14l11-7z\"/></svg>Reproducir</button>",
+      "css": ".ds-detail-play{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:17px 18px;border:0;border-radius:14px;background:#E4E4E7;color:#1F1F1F;font:700 14px sans-serif;cursor:pointer}.ds-detail-play:hover{filter:brightness(.95)}.ds-detail-play:focus-visible{outline:2px solid #F5F5F7;outline-offset:3px}.ds-detail-play:active{filter:brightness(.88)}.ds-detail-play:disabled{background:#282828;color:#B8B8BC;cursor:default}"
+    },
+    {
+      "name": "Acción circular",
+      "kind": "button",
+      "refersTo": "round-action",
+      "description": "Fuente: ui/Components.kt, RoundAction. Ilustra ButtonSurfaceAlpha normal (.88); los estados web no sustituyen la interacción Material.",
+      "html": "<button class=\"ds-round-action\" type=\"button\" aria-label=\"Volver\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.42-1.41L7.83 13H20z\"/></svg></button>",
+      "css": ".ds-round-action{display:inline-grid;place-items:center;width:48px;height:48px;border-radius:50%;background:rgba(40,40,40,.88);border:1px solid rgba(245,245,247,.14);color:#F5F5F7;cursor:pointer}.ds-round-action:hover{background:#323232}.ds-round-action:focus-visible{outline:2px solid #E4E4E7;outline-offset:3px}.ds-round-action:active{background:#3D3D3D}"
+    },
+    {
+      "name": "Búsqueda de ajustes",
+      "kind": "input",
+      "refersTo": "settings-search",
+      "description": "Fuente: ui/SettingsScreen.kt, settingsSearch. Representación web del campo; foco y teclado reales pertenecen a OutlinedTextField de Material.",
+      "html": "<label class=\"ds-settings-field\"><span class=\"ds-settings-label\">Buscar en ajustes</span><input class=\"ds-settings-search\" type=\"search\" placeholder=\"Buscar en ajustes…\"></label>",
+      "css": ".ds-settings-field{display:grid;gap:8px;max-width:340px;padding:12px;background:#1F1F1F;color:#F5F5F7;font:14px sans-serif}.ds-settings-label{font-size:12px;color:#B8B8BC}.ds-settings-search{min-height:48px;padding:4px 16px;background:rgba(245,245,247,.045);border:1px solid rgba(245,245,247,.09);border-radius:24px;color:#F5F5F7;font:16px sans-serif}.ds-settings-search::placeholder{color:#B8B8BC}.ds-settings-search:hover{border-color:#68686B}.ds-settings-search:focus-visible{outline:2px solid #E4E4E7;outline-offset:2px}.ds-settings-search:disabled{opacity:.38}"
+    },
+    {
+      "name": "Tarjeta de paleta seleccionada",
+      "kind": "card",
+      "refersTo": "palette-card",
+      "description": "Fuente: ui/ThemeColorSettings.kt, ThemePalette.entries. Ilustra GRAY seleccionada, con indicador además del borde; no guarda preferencias desde el panel.",
+      "html": "<button class=\"ds-palette-card\" type=\"button\" aria-pressed=\"true\"><span class=\"ds-palette-swatch\" aria-hidden=\"true\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"m9 16.2-4.2-4.2L3.4 13.4 9 19 21 7l-1.4-1.4z\"/></svg></span><span class=\"ds-palette-copy\"><strong class=\"ds-palette-title\">Gris · Aetherio</strong><span class=\"ds-palette-summary\">Apariencia predeterminada</span></span></button>",
+      "css": ".ds-palette-card{display:flex;align-items:center;gap:14px;padding:16px;border:1px solid #E4E4E7;border-radius:16px;background:#282828;color:#F5F5F7;text-align:left;font:16px sans-serif;cursor:pointer}.ds-palette-swatch{display:grid;place-items:center;width:42px;height:42px;flex-shrink:0;border-radius:50%;background:#E4E4E7;color:#1F1F1F}.ds-palette-copy{display:grid;gap:4px}.ds-palette-title{font-weight:600}.ds-palette-summary{font-size:12px;color:#B8B8BC}.ds-palette-card:hover{background:#323232}.ds-palette-card:focus-visible{outline:2px solid #F5F5F7;outline-offset:3px}.ds-palette-card:active{background:#3D3D3D}"
+    },
+    {
+      "name": "Tarjeta del perfil local",
+      "kind": "card",
+      "refersTo": "profile-card",
+      "description": "Fuente: ui/ProfileSpace.kt, editProfile. Ilustra tarjeta normal (.97) con avatar vectorial genérico, sin incorporar una foto o recurso nuevo.",
+      "html": "<button class=\"ds-profile-card\" type=\"button\"><span class=\"ds-profile-avatar\" aria-hidden=\"true\"><svg width=\"35\" height=\"35\" viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8m0 2c-4.4 0-8 2-8 4.5V20h16v-1.5C20 16 16.4 14 12 14\"/></svg></span><span class=\"ds-profile-copy\"><strong class=\"ds-profile-name\">Perfil local</strong><span class=\"ds-profile-summary\">Avatar, banner y nombre</span><span class=\"ds-profile-edit\">Editar perfil</span></span></button>",
+      "css": ".ds-profile-card{display:flex;align-items:center;gap:14px;padding:18px;border:1px solid rgba(228,228,231,.22);border-radius:18px;background:rgba(40,40,40,.97);color:#F5F5F7;font:14px sans-serif;text-align:left;cursor:pointer}.ds-profile-avatar{display:grid;place-items:center;width:64px;height:64px;flex-shrink:0;border-radius:50%;background:#404043;border:2px solid #E4E4E7}.ds-profile-copy{display:grid;gap:4px}.ds-profile-name{font-size:20px;font-weight:700}.ds-profile-summary{font-size:12px;color:#B8B8BC}.ds-profile-edit{color:#E4E4E7}.ds-profile-card:hover{background:#323232}.ds-profile-card:focus-visible{outline:2px solid #F5F5F7;outline-offset:3px}.ds-profile-card:active{background:#3D3D3D}"
+    },
+    {
+      "name": "Navegación flotante",
+      "kind": "nav",
+      "refersTo": "floating-navigation",
+      "description": "Fuente: ui/Components.kt, FloatingNavigation y NavigationItem. Ilustración de los cuatro destinos sin colapsar; sombra CSS aproximada, búsqueda independiente no incluida en este recorte.",
+      "html": "<nav class=\"ds-floating-nav\" aria-label=\"Navegación principal ilustrativa\"><button class=\"ds-nav-item\" aria-current=\"page\" type=\"button\">Inicio</button><button class=\"ds-nav-item\" type=\"button\">Calendario</button><button class=\"ds-nav-item\" type=\"button\">Biblioteca</button><button class=\"ds-nav-item\" type=\"button\">Ajustes</button></nav>",
+      "css": ".ds-floating-nav{display:inline-flex;gap:0;padding:5px;border:1px solid rgba(245,245,247,.12);border-radius:24px;background:linear-gradient(135deg,rgba(40,40,40,.97),rgba(50,50,50,.97));box-shadow:0 4px 8px rgba(0,0,0,.25)}.ds-nav-item{width:70px;height:54px;border:0;border-radius:18px;background:transparent;color:#B8B8BC;font:500 11px sans-serif;cursor:pointer}.ds-nav-item[aria-current=page]{background:#404043;color:#E4E4E7}.ds-nav-item:hover{background:#323232;color:#F5F5F7}.ds-nav-item:focus-visible{outline:2px solid #E4E4E7;outline-offset:-3px}.ds-nav-item:active{background:#3D3D3D}"
+    },
+    {
+      "name": "Chip de formato seleccionado",
+      "kind": "chip",
+      "refersTo": "format-chip",
+      "description": "Fuente: ui/Components.kt, VideoLinkDialog/FilterChip. La silueta CSS es ilustrativa: código nativo conserva forma y estados predeterminados de Material.",
+      "html": "<button class=\"ds-format-chip\" type=\"button\" aria-pressed=\"true\">HLS</button>",
+      "css": ".ds-format-chip{min-height:48px;padding:8px 16px;border:1px solid transparent;border-radius:8px;background:#323232;color:#F5F5F7;font:500 14px sans-serif;cursor:pointer}.ds-format-chip:hover{background:#3D3D3D}.ds-format-chip:focus-visible{outline:2px solid #E4E4E7;outline-offset:3px}.ds-format-chip:active{background:#404043}.ds-format-chip:disabled{opacity:.38;cursor:default}"
+    }
+  ],
+  "narrative": {
+    "overview": "Interfaz Android nativa en Jetpack Compose: gris carbón predeterminado, superficies escalonadas, portadas protagonistas y controles compactos redondeados. Mantiene la continuidad visual con Aetherio de escritorio sin sustituir las convenciones de interacción de Android.\n\nLa dirección está elegida por el usuario; este documento describe el código existente, no propone otra identidad. Las preferencias guardadas y el único perfil local se conservan.",
+    "keyCharacteristics": [
+      "Gris predeterminado; color alternativo solo desde Apariencia.",
+      "Tarjetas compactas, bordes discretos y texto claro.",
+      "Imágenes intactas con protección de lectura superpuesta."
+    ],
+    "rules": [],
+    "dos": [
+      "Do Mantener gris como fallback y respetar la paleta y transparencia guardadas.",
+      "Do Conservar funciones, rutas y el único perfil local.",
+      "Do Medir y renderizar el título con el mismo estilo ajustado y los mismos límites.",
+      "Do Proteger el texto de la cabecera sin alterar la fotografía original."
+    ],
+    "donts": [
+      "Don't Aplicar radio de 14 dp a todos los botones ni sustituir estados Material por CSS.",
+      "Don't Añadir recursos raster o tipográficos empaquetados para reproducir las ilustraciones.",
+      "Don't Interpretar una captura de carga como evidencia del contenido final.",
+      "Don't Extender la aprobación de los dos ajustes a accesibilidad global, reproducción o tablet."
+    ]
+  }
+}

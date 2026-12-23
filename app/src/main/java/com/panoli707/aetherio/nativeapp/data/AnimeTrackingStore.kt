@@ -15,6 +15,8 @@ import org.json.JSONObject
 
 internal class AnimeTrackingStore(context: Context, private val api: AnimeTrackingApi = AnimeTrackingApi(), storageName: String = "aetherio_anime_accounts") {
     private val secrets = PrivateStore(context, storageName)
+    private val pendingPreferences = context.applicationContext.getSharedPreferences("aetherio_pending_anime_progress", Context.MODE_PRIVATE)
+    private val pendingMutex = Mutex()
     private val locks = AnimeService.entries.associateWith { Mutex() }
     private val mutableState = MutableStateFlow(AnimeTrackingState())
     val state = mutableState.asStateFlow()
@@ -190,6 +192,113 @@ internal class AnimeTrackingStore(context: Context, private val api: AnimeTracki
         secrets.write("list_${service.name}", AnimeAccountCodec.encode(changed))
         change(service) { changed }
     }
+    /** Called only after a local episode has completed. Never decreases remote progress or overwrites a concurrent edit. */
+    suspend fun syncPlaybackProgress(target: WatchTarget, history: List<WatchProgress>, enabled: Set<AnimeService>): ProgressSyncResult {
+        val external = AnimeSyncRules.episode(target, SeriesIdentity.index) ?: return ProgressSyncResult.UNSUPPORTED
+        if (history.none { it.watched && AnimeSyncRules.episode(it.target, SeriesIdentity.index) == external })
+            return ProgressSyncResult.UNCHANGED
+        // Playback can finish before the profile screen has restored its encrypted account snapshot.
+        restore()
+        var connected = false
+        var wrote = false
+        var conflict = false
+        AnimeService.entries.filter { it in enabled }.forEach { service ->
+            var serviceConflict = false
+            operation(service) {
+            val connection = state.value.connections.getValue(service)
+            if (connection.account == null) return@operation
+            connected = true
+            val listed = connection.entries.firstOrNull { entry ->
+                if (service == AnimeService.ANILIST) entry.id == external.first else entry.aniListId == external.first
+            }
+            val progress = external.second
+            if (progress <= 0) return@operation
+            val catalog = listed ?: authenticated(service) { api.catalog(service, external.first) }
+            val actual = authenticated(service) { api.current(service, it, catalog) }
+            if (listed == null && actual.status != null) {
+                // The entry was added elsewhere after the local list snapshot. Refresh it, but don't write over it.
+                val corrected = connection.copy(entries = listOf(actual) + connection.entries.filterNot { it.id == actual.id }, updatedAt = System.currentTimeMillis())
+                secrets.write("list_${service.name}", AnimeAccountCodec.encode(corrected))
+                change(service) { corrected }
+                return@operation
+            }
+            if (listed != null && (actual.status != listed.status || actual.progress != listed.progress || actual.score != listed.score)) {
+                val corrected = connection.copy(entries = connection.entries.map { if (it.id == listed.id) actual else it }, updatedAt = System.currentTimeMillis())
+                secrets.write("list_${service.name}", AnimeAccountCodec.encode(corrected))
+                change(service) { corrected }
+                conflict = true
+                serviceConflict = true
+                error("REMOTE_CHANGED")
+            }
+            val bounded = progress.coerceAtMost(actual.episodes.takeIf { it > 0 } ?: progress)
+            if (bounded <= actual.progress) return@operation
+            val nextStatus = AnimeSyncRules.playbackStatus(actual, bounded)
+            val statusUpdate = nextStatus.takeIf { it != actual.status }
+            val saved = if (actual.status == null) {
+                authenticated(service) { api.update(service, it, actual, nextStatus, bounded, actual.score) }
+            } else authenticated(service) { api.updateProgress(service, it, actual, bounded, statusUpdate) }
+            val changed = connection.copy(entries = listOf(saved) + connection.entries.filterNot { it.id == saved.id }, updatedAt = System.currentTimeMillis())
+            secrets.write("list_${service.name}", AnimeAccountCodec.encode(changed))
+            change(service) { changed }
+            wrote = true
+        }
+            val connection = state.value.connections.getValue(service)
+            if (connection.account != null && connection.error != null && !serviceConflict) enqueuePending(target, service)
+            else removePending(target, service)
+        }
+        return when {
+            conflict -> ProgressSyncResult.CONFLICT
+            hasPending(target) -> ProgressSyncResult.PENDING
+            wrote -> ProgressSyncResult.SYNCED
+            !connected -> ProgressSyncResult.NOT_CONNECTED
+            else -> ProgressSyncResult.UNCHANGED
+        }
+    }
+    suspend fun retryPendingPlaybackProgress(history: List<WatchProgress>, enabled: Set<AnimeService>) {
+        val pending = pendingMutex.withLock { decodePending() }
+        for ((target, services) in pending) {
+            val retry = services.intersect(enabled)
+            if (retry.isNotEmpty()) syncPlaybackProgress(target, history, retry)
+        }
+    }
+    suspend fun hasPending(target: WatchTarget): Boolean = pendingMutex.withLock { decodePending().any { it.first.key == target.key } }
+    private fun decodePending(): List<Pair<WatchTarget, Set<AnimeService>>> = runCatching {
+        val raw = pendingPreferences.getString("queue_v1", "[]") ?: "[]"
+        val array = JSONArray(raw)
+        (0 until minOf(array.length(), 500)).mapNotNull { index -> runCatching {
+            val row = array.getJSONObject(index)
+            val target = WatchProgressCodec.decodeTarget(row.getString("target")) ?: return@runCatching null
+            val owners = row.optJSONObject("owners") ?: return@runCatching null
+            val services = row.getJSONArray("services").let { values -> (0 until values.length()).mapNotNull { i ->
+                runCatching { AnimeService.valueOf(values.getString(i)) }.getOrNull()
+            }.filter { service -> AnimeSyncRules.pendingOwnerMatches(owners.optInt(service.name, -1),
+                state.value.connections[service]?.account?.id) }.toSet() }
+            target to services
+        }.getOrNull() }.filter { it.second.isNotEmpty() }
+    }.getOrDefault(emptyList())
+    private suspend fun enqueuePending(target: WatchTarget, service: AnimeService) = pendingMutex.withLock {
+        val values = decodePending().associate { it.first.key to (it.first to it.second) }.toMutableMap()
+        val prior = values[target.key]
+        values[target.key] = target to (prior?.second.orEmpty() + service)
+        val encoded = JSONArray().apply { values.values.forEach { (item, services) ->
+            put(pendingRow(item, services))
+        } }.toString()
+        check(pendingPreferences.edit().putString("queue_v1", encoded).commit())
+    }
+    private suspend fun removePending(target: WatchTarget, service: AnimeService) = pendingMutex.withLock {
+        val values = decodePending().mapNotNull { (item, services) ->
+            val remaining = if (item.key == target.key) services - service else services
+            (item to remaining).takeIf { remaining.isNotEmpty() }
+        }
+        val encoded = JSONArray().apply { values.forEach { (item, services) ->
+            put(pendingRow(item, services))
+        } }.toString()
+        check(pendingPreferences.edit().putString("queue_v1", encoded).commit())
+    }
+    private fun pendingRow(target: WatchTarget, services: Set<AnimeService>) = JSONObject()
+        .put("target", WatchProgressCodec.encodeTarget(target))
+        .put("services", JSONArray().apply { services.forEach { put(it.name) } })
+        .put("owners", JSONObject().apply { services.forEach { put(it.name, state.value.connections[it]?.account?.id) } })
     private suspend fun operation(service: AnimeService, block: suspend () -> Unit) = withContext(Dispatchers.IO) {
         locks.getValue(service).withLock {
             change(service) { it.copy(busy = true, error = null) }
@@ -222,7 +331,7 @@ internal object AnimeAccountCodec {
                 connection.entries.forEach { entry -> put(JSONObject().put("id", entry.id).put("al", entry.aniListId).put("mal", entry.malId)
                     .put("title", entry.title).put("poster", entry.poster).put("banner", entry.banner).put("movie", entry.movie)
                     .put("episodes", entry.episodes).put("progress", entry.progress).put("score", entry.score)
-                    .put("status", entry.status?.name).put("favorite", entry.favorite)) }
+                    .put("status", entry.status?.name).put("favorite", entry.favorite).put("airingFinished", entry.airingFinished)) }
             }).toString()
     }
     fun decode(raw: String): AnimeConnection {
@@ -235,7 +344,8 @@ internal object AnimeAccountCodec {
                 AnimeEntry(it.getInt("id"), it.optInt("al").takeIf { id -> id > 0 }, it.optInt("mal").takeIf { id -> id > 0 },
                     it.getString("title"), CatalogJson.image(it.optString("poster")), CatalogJson.image(it.optString("banner")), it.optBoolean("movie"),
                     it.getInt("episodes"), it.getInt("progress"), it.getDouble("score"),
-                    it.optString("status").takeIf(String::isNotEmpty)?.let(AnimeStatus::valueOf), it.optBoolean("favorite"))
+                    it.optString("status").takeIf(String::isNotEmpty)?.let(AnimeStatus::valueOf), it.optBoolean("favorite"),
+                    airingFinished = it.optBoolean("airingFinished"))
             } }, updatedAt = json.getLong("updated"))
     }
 }

@@ -48,6 +48,27 @@ class LibraryFilteringTest {
         assertTrue(state.watchProgress.isEmpty())
     }
 
+    @Test fun anilistCurrentEntryIsNotClassifiedAsLocalPlanningByDefault() {
+        val anime = MediaItem("900000003", MediaType.SERIES, "En emisión", CatalogSource.ANILIST, isAnime = true, episodeCount = 12)
+        val entry = AnimeEntry(900000003, 900000003, null, anime.title, episodes = 12, progress = 4, status = AnimeStatus.WATCHING)
+        val state = AppState(animeTracking = AnimeTrackingState(connections = mapOf(AnimeService.ANILIST to
+            AnimeConnection(entries = listOf(entry), updatedAt = 10))))
+        val library = LibraryFiltering.entries(state)
+        assertEquals(AnimeStatus.WATCHING, library.single().status)
+        assertEquals(listOf(anime.key), LibraryFiltering.filter(library,
+            LibraryFilters(status = AnimeStatus.WATCHING.name)).entries.map { it.item.key })
+        assertTrue(LibraryFiltering.filter(library, LibraryFilters(status = AnimeStatus.PLANNED.name)).entries.isEmpty())
+    }
+
+    @Test fun locallySavedUnstartedAnimeRemainsPlanningEvenWhenAniListHasCurrent() {
+        val anime = MediaItem("900000004", MediaType.SERIES, "En emisión guardado", CatalogSource.ANILIST, isAnime = true, episodeCount = 12)
+        val entry = AnimeEntry(900000004, 900000004, null, anime.title, episodes = 12, progress = 2, status = AnimeStatus.WATCHING)
+        val state = AppState(savedItems = listOf(anime), mediaStates = mapOf(anime.key to MediaListState(AnimeStatus.PLANNED)),
+            animeTracking = AnimeTrackingState(connections = mapOf(AnimeService.ANILIST to AnimeConnection(entries = listOf(entry)))))
+        val library = LibraryFiltering.entries(state)
+        assertEquals(AnimeStatus.PLANNED, library.single().status)
+    }
+
     @Test fun emptyLibraryAndLegacySavedItemsHaveStableOrdering() {
         assertTrue(LibraryFiltering.filter(emptyList(), LibraryFilters()).entries.isEmpty())
         val entries = LibraryFiltering.entries(AppState(savedItems = listOf(movie, series)))

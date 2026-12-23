@@ -8,6 +8,7 @@ import java.security.SecureRandom
 import org.json.JSONObject
 
 enum class AnimeService(val label: String, val route: String) { ANILIST("AniList", "anilist"), MAL("MyAnimeList", "mal") }
+internal enum class ProgressSyncResult { SYNCED, UNCHANGED, NOT_CONNECTED, UNSUPPORTED, PENDING, CONFLICT }
 enum class AnimeStatus(val label: String, val aniList: String, val mal: String) {
     WATCHING("Viendo", "CURRENT", "watching"), COMPLETED("Completados", "COMPLETED", "completed"),
     PLANNED("Pendientes", "PLANNING", "plan_to_watch"), PAUSED("En pausa", "PAUSED", "on_hold"),
@@ -16,7 +17,8 @@ enum class AnimeStatus(val label: String, val aniList: String, val mal: String) 
 data class AnimeEntry(val id: Int, val aniListId: Int?, val malId: Int?, val title: String,
     val poster: String? = null, val banner: String? = null, val movie: Boolean = false,
     val episodes: Int = 0, val progress: Int = 0, val score: Double = 0.0,
-    val status: AnimeStatus? = null, val favorite: Boolean = false, val listEntryId: Int? = null) {
+    val status: AnimeStatus? = null, val favorite: Boolean = false, val listEntryId: Int? = null,
+    val airingFinished: Boolean = false) {
     fun item(): MediaItem? = aniListId?.takeIf { it > 0 }?.let {
         MediaItem(it.toString(), if (movie) MediaType.MOVIE else MediaType.SERIES, title,
             CatalogSource.ANILIST, posterUrl = poster, backdropUrl = banner, isAnime = true,
@@ -100,9 +102,15 @@ internal object AnimeOAuth {
 }
 
 internal object AnimeSyncRules {
+    fun pendingOwnerMatches(owner: Int, accountId: Int?): Boolean = owner > 0 && owner == accountId
+    fun playbackStatus(entry: AnimeEntry, progress: Int): AnimeStatus = when {
+        entry.airingFinished && entry.episodes > 0 && progress >= entry.episodes -> AnimeStatus.COMPLETED
+        entry.status == AnimeStatus.REWATCHING -> AnimeStatus.REWATCHING
+        else -> AnimeStatus.WATCHING
+    }
     fun initialStatus(entry: AnimeEntry, progress: Int): AnimeStatus = when {
         entry.movie && progress > 0 -> AnimeStatus.COMPLETED
-        entry.episodes > 0 && progress >= entry.episodes -> AnimeStatus.COMPLETED
+        entry.airingFinished && entry.episodes > 0 && progress >= entry.episodes -> AnimeStatus.COMPLETED
         progress > 0 -> AnimeStatus.WATCHING
         else -> AnimeStatus.PLANNED
     }

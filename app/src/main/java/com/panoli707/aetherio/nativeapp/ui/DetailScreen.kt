@@ -39,14 +39,14 @@ import com.panoli707.aetherio.nativeapp.data.*
 import java.text.NumberFormat
 import java.util.Locale
 
-private val DetailNight = Ink
-private val DetailPanel = Panel
+private val DetailNight get() = Ink
+private val DetailPanel get() = Panel
 private val DetailText = Cream
 private val DetailMuted = Muted
 
 @Composable
 internal fun DetailScreen(state: AppState, item: MediaItem, scroll: LazyListState, onBack: () -> Unit,
-    onToggleSaved: (MediaItem) -> Unit, onRetry: () -> Unit, onSeason: (Int) -> Unit, onLink: () -> Unit,
+    onToggleSaved: (MediaItem) -> Unit, onRetry: () -> Unit, onSeason: (Int) -> Unit, onLink: (WatchTarget?) -> Unit,
     onRequestSources: (MediaItem, Int?, Int?) -> Unit,
     onEpisodeWatchAction: (MediaItem, EpisodeItem, EpisodeWatchScope, Boolean) -> Unit = { _, _, _, _ -> },
     onToggleWatching: (MediaItem) -> Unit = {}, onOpenExternal: (String) -> Unit = {}, onSelectRelated: (MediaItem) -> Unit = {},
@@ -145,7 +145,7 @@ internal fun DetailScreen(state: AppState, item: MediaItem, scroll: LazyListStat
                 item(key = "play") {
                     Column(Modifier.padding(horizontal = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Surface(onClick = play, enabled = canPlay, shape = RoundedCornerShape(20.dp),
+                        Surface(onClick = play, enabled = canPlay, shape = RoundedCornerShape(14.dp),
                             color = Color.Transparent, modifier = Modifier.weight(1f).testTag("detailPrimaryPlay")) {
                             Row(Modifier.background(if (canPlay) Accent else DetailPanel)
                                 .padding(horizontal = 18.dp, vertical = 17.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -295,7 +295,8 @@ internal fun DetailScreen(state: AppState, item: MediaItem, scroll: LazyListStat
         }
         actions?.let { episode -> EpisodeActionsSheet(media, episode, detail?.episodes.orEmpty(), state.watchProgress,
             onDismiss = { actions = null }, onMark = { scope, watched -> onEpisodeWatchAction(media, episode, scope, watched) },
-            onSources = { onRequestSources(media, episode.season, episode.number) }, onManual = onLink,
+            onSources = { onRequestSources(media, episode.season, episode.number) },
+            onManual = { onLink(WatchTarget(media, episode.season, episode.number, episode.title, episode.imageUrl)) },
             onDownload = { onPrepareDownloads(media, listOf(episode)) }) }
         if (batchOpen && detail?.selectedSeason != null) BatchDownloadDialog(media, detail.selectedSeason, episodes, state.downloads,
             onDismiss = { batchOpen = false }, onConfirm = { chosen -> batchOpen = false; onPrepareDownloads(media, chosen) })

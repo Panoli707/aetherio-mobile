@@ -253,7 +253,7 @@ class UpdateDialogTest {
                     onRetryDetail = {},
                     onSelectSeason = {},
                     onRenameProfile = {},
-                    onOpenVideo = { _, _ -> },
+                    onOpenVideo = { _, _, _ -> },
                     onAddAddon = {},
                     onRemoveAddon = {},
                     onDesktopSourceToggle = { _, _ -> },

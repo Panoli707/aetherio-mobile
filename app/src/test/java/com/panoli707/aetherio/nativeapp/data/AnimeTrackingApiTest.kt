@@ -133,6 +133,34 @@ class AnimeTrackingApiTest {
             assertFalse(json.toString().contains("user-token"))
         } finally { server.shutdown() }
     }
+    @Test fun playbackProgressMutationPreservesListFieldsUnlessAStateTransitionIsRequired() = runBlocking {
+        val server = MockWebServer(); server.start()
+        try {
+            val api = AnimeTrackingApi(OkHttpClient(), server.url("/graph").toString(), server.url("/v2").toString(), spacingMs = 0)
+            val entry = AnimeEntry(42, 42, 420, "Anime", episodes = 12, progress = 4, score = 85.0, status = AnimeStatus.PAUSED)
+            server.enqueue(MockResponse().setBody("""{"data":{"SaveMediaListEntry":{"id":7,"status":"PAUSED","progress":5,"score":85}}}"""))
+            val saved = api.updateProgress(AnimeService.ANILIST, "token", entry, 5, null)
+            assertEquals(AnimeStatus.PAUSED, saved.status)
+            assertEquals(5, saved.progress)
+            val anilistBody = JSONObject(server.takeRequest().body.readUtf8())
+            assertFalse(anilistBody.getString("query").contains("status:") )
+            assertFalse(anilistBody.getJSONObject("variables").has("status"))
+
+            server.enqueue(MockResponse().setBody("""{"data":{"SaveMediaListEntry":{"id":7,"status":"COMPLETED","progress":12,"score":85}}}"""))
+            val completed = api.updateProgress(AnimeService.ANILIST, "token", entry, 12, AnimeStatus.COMPLETED)
+            assertEquals(AnimeStatus.COMPLETED, completed.status)
+            val transition = JSONObject(server.takeRequest().body.readUtf8())
+            assertEquals("COMPLETED", transition.getJSONObject("variables").getString("status"))
+
+            server.enqueue(MockResponse().setBody("""{"status":"on_hold","num_episodes_watched":5,"score":8}"""))
+            val malEntry = entry.copy(id = 420, status = AnimeStatus.PAUSED)
+            val malSaved = api.updateProgress(AnimeService.MAL, "token", malEntry, 5, null)
+            assertEquals(AnimeStatus.PAUSED, malSaved.status)
+            val malRequest = server.takeRequest()
+            assertEquals("PATCH", malRequest.method)
+            assertEquals("num_watched_episodes=5", malRequest.body.readUtf8())
+        } finally { server.shutdown() }
+    }
     @Test fun anilistRemovalResolvesAndDeletesTheListEntryIdNotTheAnimeId() = runBlocking {
         val server = MockWebServer()
         server.start()

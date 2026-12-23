@@ -20,7 +20,7 @@ class SettingsNavigationTest {
         val content: @androidx.compose.runtime.Composable () -> Unit = {
             AetherioApp(AppState(homeLoading = false, addonsLoading = false), UpdateState(),
                 onSelectMedia = {}, onToggleSaved = {}, onSearch = {}, onRetryHome = {}, onRetryDetail = {},
-                onSelectSeason = {}, onRenameProfile = {}, onOpenVideo = { _, _ -> }, onAddAddon = {},
+                onSelectSeason = {}, onRenameProfile = {}, onOpenVideo = { _, _, _ -> }, onAddAddon = {},
                 onRemoveAddon = {}, onDesktopSourceToggle = { _, _ -> }, onRequestSources = { _, _, _ -> },
                 onDismissSources = {}, onPlaySource = { _, _ -> }, onUpdateAction = {}, onAutomaticUpdatesChange = {})
         }

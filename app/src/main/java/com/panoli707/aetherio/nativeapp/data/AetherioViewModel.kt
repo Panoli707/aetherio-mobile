@@ -155,11 +155,50 @@ class AetherioViewModel(application: Application) : AndroidViewModel(application
         requestSources(target.item, target.season, target.episode)
     }
 
+    fun playEpisodeTarget(target: WatchTarget) { requestSources(target.item, target.season, target.episode) }
+
+    fun nextEpisodeTarget(target: WatchTarget): WatchTarget? {
+        val detail = state.value.detail?.takeIf { SeriesIdentity.item(it.item).key == SeriesIdentity.item(target.item).key } ?: return null
+        val watched = state.value.watchProgress.filter { it.watched && it.target.item.key == target.item.key }
+            .mapNotNull { progress -> progress.target.season?.let { s -> progress.target.episode?.let { e -> s to e } } }.toSet()
+        return WatchProgressRules.nextAfter(target, detail.episodes.filter { it.released }, detail.seasons, watched)
+            ?.let(SeriesIdentity.index::target)?.takeIf { LibraryCatalog.releaseAllowed(state.value, it) }
+    }
+
     fun markWatched(item: MediaItem, episode: EpisodeItem, scope: EpisodeWatchScope, watched: Boolean) {
         val detail = state.value.detail?.takeIf { it.item.key == item.key } ?: return
         if (state.value.episodesLoading) return
         val episodes = EpisodeWatchRules.targets(detail.episodes, episode, scope)
-        history.setWatched(episodes.map { WatchTarget(item, it.season, it.number, it.title, it.imageUrl) }, watched)
+        val targets = episodes.map { WatchTarget(item, it.season, it.number, it.title, it.imageUrl) }
+        viewModelScope.launch {
+            history.setWatched(targets, watched).join()
+            val savedHistory = history.load()
+            if (targets.any { target -> savedHistory.none { it.target.key == target.key && it.watched == watched } }) {
+                mutableState.update { it.copy(profileMessage = "No se pudo guardar el cambio de episodios vistos. Inténtalo de nuevo.") }
+                return@launch
+            }
+            if (watched && targets.any { AnimeSyncRules.episode(it, SeriesIdentity.index) != null }) {
+                ensureAnimeSaved(item)
+                targets.filter { it.episode != null }.forEach {
+                    tracking.syncPlaybackProgress(it, savedHistory, state.value.syncServices)
+                }
+            }
+        }
+    }
+
+    private suspend fun ensureAnimeSaved(selected: MediaItem) {
+        val item = SeriesIdentity.item(selected)
+        if (state.value.savedItems.any { SeriesIdentity.item(it).key == item.key }) return
+        val saved = SeriesIdentity.items(listOf(item) + state.value.savedItems)
+        withContext(Dispatchers.IO) { library.save(saved) }
+        mutableState.update { it.copy(savedItems = saved, savedAddedAt = library.savedAddedAt,
+            hiddenLibraryItems = library.hiddenLibraryItems) }
+    }
+
+    fun refreshLocalLibrary() {
+        val saved = SeriesIdentity.items(library.savedItems)
+        mutableState.update { it.copy(savedItems = saved, savedAddedAt = library.savedAddedAt,
+            mediaStates = library.mediaStates, hiddenLibraryItems = library.hiddenLibraryItems) }
     }
 
     private fun watching(entries: List<WatchProgress>): List<MediaItem> {
@@ -481,6 +520,14 @@ class AetherioViewModel(application: Application) : AndroidViewModel(application
     } }
     fun refreshAnimeAccount(service: AnimeService) { viewModelScope.launch {
         tracking.refresh(service)
+        tracking.retryPendingPlaybackProgress(history.load(), state.value.syncServices)
+    } }
+    fun retryAnimeProgress() { viewModelScope.launch {
+        tracking.restore()
+        state.value.syncServices.forEach { service ->
+            if (tracking.state.value.connections[service]?.account != null) tracking.refresh(service)
+        }
+        tracking.retryPendingPlaybackProgress(history.load(), state.value.syncServices)
     } }
     fun editAnimeEntry(service: AnimeService, aniListId: Int) { viewModelScope.launch { tracking.edit(service, aniListId) } }
     private fun localAnimeProgress(aniListId: Int): Int {
@@ -497,7 +544,8 @@ class AetherioViewModel(application: Application) : AndroidViewModel(application
         if (tracking.state.value.connections[service]?.account == null) setSyncService(service, false)
     } }
     fun updateAnimeEntry(service: AnimeService, entry: AnimeEntry, status: AnimeStatus, progress: Int, score: Double) {
-        viewModelScope.launch { tracking.update(service, entry, status, progress, score) }
+        val adjustedProgress = if (status == AnimeStatus.REWATCHING && entry.status != AnimeStatus.REWATCHING) 0 else progress
+        viewModelScope.launch { tracking.update(service, entry, status, adjustedProgress, score) }
     }
     fun importAnimeEntry(entry: AnimeEntry) {
         viewModelScope.launch { importAnimeEntries(listOf(entry), requireHistoryCapacity = true) }
@@ -638,11 +686,17 @@ class AetherioViewModel(application: Application) : AndroidViewModel(application
 
     fun requestSources(item: MediaItem, season: Int?, episode: Int?) {
         sourceJob?.cancel()
-        val query = SourceQuery(item, season, episode)
+        val normalized = SeriesIdentity.index.target(WatchTarget(item, season, episode))
+        val query = SourceQuery(normalized.item, normalized.season, normalized.episode)
         mutableState.update { it.copy(sourceQuery = query, sources = emptyList(), sourcesLoading = true,
             sourceError = null, desktopSourceErrors = emptySet()) }
         sourceJob = viewModelScope.launch {
             try {
+                if (!LibraryCatalog.releaseAllowed(state.value, WatchTarget(item, season, episode))) {
+                    mutableState.update { it.copy(sourcesLoading = false,
+                        sourceError = "Este episodio todavía no tiene una emisión confirmada. No se consultarán fuentes hasta que se publique.") }
+                    return@launch
+                }
                 addonRestoreJob?.join()
                 ensureActive()
                 val desktop = DesktopSources.providers.filter { it.id in state.value.enabledDesktopSources }

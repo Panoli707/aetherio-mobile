@@ -18,6 +18,8 @@ internal object LibraryFiltering {
 
     fun entries(state: AppState): List<LibraryEntry> {
         val entries = linkedMapOf<String, LibraryEntry>()
+        val remoteStatuses = state.animeTracking.connections[AnimeService.ANILIST]?.entries.orEmpty()
+            .mapNotNull { remote -> remote.item()?.let { SeriesIdentity.item(it).key to remote.status } }.toMap()
         fun add(item: MediaItem, time: Long, list: String, label: String) {
             val canonical = SeriesIdentity.item(item)
             if (canonical.key in state.hiddenLibraryItems) return
@@ -45,9 +47,13 @@ internal object LibraryFiltering {
             val seasons = seasonNumbers.associateWith { season -> effectiveMediaListState(entry.item, season,
                 state.mediaStates, state.watchProgress, saved).status }
             val global = effectiveMediaListState(entry.item, null, state.mediaStates, state.watchProgress, saved).status
+            val remoteStatus = remoteStatuses[entry.item.key]
             val cards = state.librarySeasonCards.filter { it.key == entry.item.key && it.seasonHint != null }
                 .associateBy { requireNotNull(it.seasonHint) }
-            entry.copy(status = global, seasonStatuses = seasons.values.toSet(), seasons = seasons, seasonCards = cards)
+            val useRemoteStatus = remoteStatus != null && entry.list.startsWith("anilist:")
+            entry.copy(status = if (useRemoteStatus) remoteStatus else global,
+                seasonStatuses = if (useRemoteStatus && seasons.isEmpty()) setOf(requireNotNull(remoteStatus))
+                else seasons.values.toSet(), seasons = seasons, seasonCards = cards)
         }
     }
 
@@ -66,11 +72,17 @@ internal object LibraryFiltering {
                 entry.copy(item = target, displayItem = card)
             }
         }
-        val type = filters.type.takeIf { it == "all" || base.any { entry -> entry.item.type.path == it } } ?: "all"
+        fun hasType(entry: LibraryEntry, candidate: String) = when (candidate) {
+            "anime" -> entry.item.type == MediaType.SERIES && entry.item.isAnime
+            "tv" -> entry.item.type == MediaType.SERIES && !entry.item.isAnime
+            "movie" -> entry.item.type == MediaType.MOVIE
+            else -> true
+        }
+        val type = filters.type.takeIf { it == "all" || base.any { entry -> hasType(entry, it) } } ?: "all"
         val genre = filters.genre.takeIf { it == "all" || base.any { entry -> entry.item.genres.any { name -> genreKey(name) == it } } } ?: "all"
         val normalized = filters.copy(list = list, type = type, genre = genre,
             sort = filters.sort.takeIf { it in setOf("added_desc", "added_asc", "title_asc", "title_desc") } ?: "added_desc")
-        fun matchesType(entry: LibraryEntry) = type == "all" || entry.item.type.path == type
+        fun matchesType(entry: LibraryEntry) = type == "all" || hasType(entry, type)
         fun matchesGenre(entry: LibraryEntry) = genre == "all" || entry.item.genres.any { genreKey(it) == genre }
         val collator = Collator.getInstance(Locale.forLanguageTag("es")).apply { strength = Collator.PRIMARY }
         val titles = Comparator<LibraryEntry> { a, b ->
@@ -87,8 +99,10 @@ internal object LibraryFiltering {
             .sortedBy { when (it.key) { "saved" -> 0; "activity" -> 1; else -> 2 } }
         val typeBase = base.filter(::matchesGenre)
         val genreBase = base.filter(::matchesType)
-        val types = MediaType.entries.filter { candidate -> base.any { it.item.type == candidate } }.map { candidate ->
-            LibraryFacet(candidate.path, if (candidate == MediaType.MOVIE) "Películas" else "Series y anime", typeBase.count { it.item.type == candidate })
+        val types = listOf("movie", "tv", "anime").mapNotNull { candidate ->
+            val count = typeBase.count { hasType(it, candidate) }
+            if (count == 0 && type != candidate) null else LibraryFacet(candidate,
+                when (candidate) { "movie" -> "Películas"; "anime" -> "Anime"; else -> "Series" }, count)
         }
         val genres = base.flatMap { it.item.genres }.filter(String::isNotBlank).associateBy(::genreKey).map { (key, label) ->
             LibraryFacet(key, label, genreBase.count { entry -> entry.item.genres.any { genreKey(it) == key } })

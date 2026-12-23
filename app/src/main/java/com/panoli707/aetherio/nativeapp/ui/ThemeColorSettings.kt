@@ -23,14 +23,15 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun ThemeColorSettings(onBack: () -> Unit) {
     val context = LocalContext.current
-    var selected by remember { mutableStateOf(ThemePalette.entries.firstOrNull { it.accent == Accent } ?: ThemePalette.VIOLET) }
+    var selected by remember { mutableStateOf(ThemePalette.entries.firstOrNull { it.accent == Accent } ?: ThemePalette.GRAY) }
 
     Column(Modifier.fillMaxSize().background(Ink).testTag("themeColorSettings")) {
-        ScreenHeader("Colores de Aetherio", onBack)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
+        ScreenHeader("Apariencia", onBack)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
+            .padding(top = 12.dp, bottom = 132.dp).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Color de acento", style = MaterialTheme.typography.titleLarge)
-            Text("Elige el color que se usa en botones, iconos y elementos destacados de Aetherio.", color = Muted)
+            Text("Combinación de colores", style = MaterialTheme.typography.titleLarge)
+            Text("Elige una combinación para personalizar botones, iconos y superficies.", color = Muted)
 
             Surface(shape = RoundedCornerShape(20.dp), color = Panel.copy(alpha = if (TransparentControlsEnabled) .22f else 1f),
                 border = BorderStroke(1.dp, Outline)) {
@@ -56,8 +57,8 @@ internal fun ThemeColorSettings(onBack: () -> Unit) {
                                 selected = palette
                             }
                         },
-                    shape = RoundedCornerShape(20.dp), color = Panel.copy(alpha = if (TransparentControlsEnabled) .22f else 1f),
-                    border = BorderStroke(if (isSelected) 2.dp else 1.dp, if (isSelected) palette.accent else Outline)
+                    shape = RoundedCornerShape(16.dp), color = palette.surface,
+                    border = BorderStroke(1.dp, if (isSelected) palette.accent else Outline.copy(alpha = .5f))
                 ) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -65,8 +66,8 @@ internal fun ThemeColorSettings(onBack: () -> Unit) {
                             if (isSelected) Icon(Icons.Default.Check, "Seleccionado", tint = Ink)
                         }
                         Column(Modifier.weight(1f)) {
-                            Text(palette.label, style = MaterialTheme.typography.titleMedium)
-                            Text("Vista previa del tema", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            Text(palette.label, color = Cream, style = MaterialTheme.typography.titleMedium)
+                            Text(if (palette == ThemePalette.GRAY) "Apariencia predeterminada" else "Combinación opcional", color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
                         Icon(Icons.Default.Palette, null, tint = palette.accent)
                     }

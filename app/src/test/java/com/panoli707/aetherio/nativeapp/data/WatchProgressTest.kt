@@ -83,4 +83,12 @@ class WatchProgressTest {
         assertEquals(2 to 1, WatchProgressRules.nextEpisode(1, episodes, seasons, setOf(1 to 1, 1 to 2)))
         assertEquals(1 to 1, WatchProgressRules.nextEpisode(1, episodes, listOf(seasons.first()), setOf(1 to 1, 1 to 2)))
     }
+
+    @Test fun nextAfterFinishingUsesFollowingEpisodeAndDoesNotRestartFinishedSeries() {
+        val episodes = listOf(EpisodeItem(1, 1, "Uno"), EpisodeItem(2, 1, "Dos"), EpisodeItem(3, 1, "Tres"))
+        val seasons = listOf(SeasonInfo(1, "T1", 3), SeasonInfo(2, "T2", 2))
+        assertEquals(WatchTarget(anime, 1, 3, "Tres"), WatchProgressRules.nextAfter(WatchTarget(anime, 1, 2), episodes, seasons, setOf(1 to 1, 1 to 2)))
+        assertEquals(WatchTarget(anime, 2, 1), WatchProgressRules.nextAfter(WatchTarget(anime, 1, 3), episodes, seasons, setOf(1 to 1, 1 to 2, 1 to 3)))
+        assertNull(WatchProgressRules.nextAfter(WatchTarget(anime, 2, 2), episodes, seasons, emptySet()))
+    }
 }

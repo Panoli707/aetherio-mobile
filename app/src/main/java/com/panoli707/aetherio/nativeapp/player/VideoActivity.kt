@@ -125,7 +125,19 @@ class VideoActivity : ComponentActivity() {
         override fun onPlaybackStateChanged(state: Int) {
             AndroidLog.i(TAG, "stateInt=$state")
             if (state == Player.STATE_READY) sessionReady = true
-            if (state == Player.STATE_ENDED) { saveProgress(force = true, ended = true); closeTorrent() }
+            if (state == Player.STATE_ENDED) {
+                saveProgress(force = true, ended = true)
+                screen = screen.copy(ended = true)
+                val target = watchTarget?.takeIf { it.item.isAnime && (it.item.type == com.panoli707.aetherio.nativeapp.data.MediaType.MOVIE || it.episode != null) }
+                val endedPlayer = player
+                val completedPosition = endedPlayer?.currentPosition ?: 0L
+                val completedDuration = endedPlayer?.duration ?: 0L
+                if (target != null && endedPlayer != null && !completionSyncRequested) {
+                    completionSyncRequested = true
+                    syncAnimeProgress(target, completedPosition, completedDuration)
+                }
+                closeTorrent()
+            }
         }
         override fun onPlayerError(error: PlaybackException) {
             saveProgress(force = true)
@@ -160,10 +172,12 @@ class VideoActivity : ComponentActivity() {
         screen = VideoUiState(title = watchTarget?.episodeTitle?.takeIf { it.isNotBlank() }
             ?: watchTarget?.item?.title ?: title.toString(), subtitle = cleanLabel(intent.getStringExtra(EXTRA_PROVIDER)).orEmpty(),
             animeEpisode = watchTarget?.let { it.item.isAnime && it.episode != null && (it.season ?: 0) >= 1 } == true,
+            animeMedia = watchTarget?.item?.isAnime == true,
             volume = savedInstanceState?.getFloat(STATE_VOLUME, 1f)?.coerceIn(0f, 1f) ?: 1f,
             episodeLabel = watchTarget?.let { target -> target.season?.let { "T$it · E${target.episode}" } }.orEmpty(),
             posterUrl = watchTarget?.item?.posterUrl,
             overview = intent.getStringExtra(EXTRA_OVERVIEW)?.take(4000)?.trim().orEmpty())
+        screen = screen.copy(nextEpisodeTarget = intent.getStringExtra(EXTRA_NEXT_TARGET)?.takeIf { it.length <= 16_000 })
         watchTarget?.takeIf { screen.animeEpisode && downloadId == null }?.let { target -> lifecycleScope.launch {
             val segments = OpeningRepository().segments(SeriesIdentity.externalTarget(target))
             screen = screen.copy(opening = segments?.opening, ending = segments?.ending)
@@ -450,6 +464,35 @@ class VideoActivity : ComponentActivity() {
                 val skip = if (action == VideoAction.SKIP_OPENING) openingSkip(current) else endingSkip(current)
                 skip?.let { active.seekTo(it.targetMs); saveProgress(force = true) }
             }
+            VideoAction.SYNC_PROGRESS -> watchTarget?.takeIf { it.item.isAnime && (it.item.type == com.panoli707.aetherio.nativeapp.data.MediaType.MOVIE || it.episode != null) }?.let { target ->
+                syncAnimeProgress(target, active?.currentPosition ?: 0L, active?.duration ?: 0L)
+            }
+            VideoAction.NEXT_EPISODE -> screen.nextEpisodeTarget?.let { target ->
+                setResult(RESULT_OK, Intent().putExtra(EXTRA_NEXT_TARGET, target))
+                releasePlayer(); closeTorrent(); finish()
+            }
+        }
+    }
+
+    private fun syncAnimeProgress(target: com.panoli707.aetherio.nativeapp.data.WatchTarget, position: Long, duration: Long) {
+        if (screen.syncingProgress) return
+        screen = screen.copy(syncingProgress = true, progressSyncMessage = "Sincronizando progreso…")
+        (application as AetherioApplication).appScope.launch {
+            history.record(target, position, duration, ended = true).join()
+            val app = application as AetherioApplication
+            val enabled = com.panoli707.aetherio.nativeapp.data.LocalLibraryStore(application).syncServices()
+            val synced = app.animeTracking.syncPlaybackProgress(target, history.load(), enabled)
+            val pending = app.animeTracking.hasPending(target)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
+                screen = screen.copy(syncingProgress = false, progressSyncMessage = when {
+                    synced == com.panoli707.aetherio.nativeapp.data.ProgressSyncResult.SYNCED -> "Progreso sincronizado."
+                    pending -> "No se pudo sincronizar; quedó pendiente para reintentar."
+                    synced == com.panoli707.aetherio.nativeapp.data.ProgressSyncResult.NOT_CONNECTED -> "No hay una cuenta conectada con sincronización activada."
+                    synced == com.panoli707.aetherio.nativeapp.data.ProgressSyncResult.UNSUPPORTED -> "No hay una equivalencia confirmada para sincronizar este título."
+                    synced == com.panoli707.aetherio.nativeapp.data.ProgressSyncResult.CONFLICT -> "La lista remota cambió. Revisa el progreso antes de reintentar."
+                    else -> "No hay progreso nuevo para sincronizar."
+                })
+            }
         }
     }
 
@@ -504,6 +547,7 @@ class VideoActivity : ComponentActivity() {
             resumePosition = if (mediaIsLive) C.TIME_UNSET else active.currentPosition.coerceAtLeast(0)
         }
     }
+    private var completionSyncRequested = false
     private fun saveProgress(force: Boolean = false, ended: Boolean = false) {
         val target = watchTarget ?: return
         val active = player ?: return
@@ -517,6 +561,11 @@ class VideoActivity : ComponentActivity() {
         lastSavedPosition = position
         lastSavedDuration = duration
         history.record(target, position, duration, ended)
+        if (target.item.isAnime && !completionSyncRequested && duration > 0 &&
+            (ended || position.toDouble() / duration >= .95)) {
+            completionSyncRequested = true
+            syncAnimeProgress(target, position, duration)
+        }
     }
     private fun releasePlayer() {
         saveProgress(force = true)
@@ -549,6 +598,7 @@ class VideoActivity : ComponentActivity() {
         const val EXTRA_HAS_SOURCES = "com.panoli707.aetherio.nativeapp.player.HAS_SOURCES"
         const val EXTRA_FIND_SOURCES = "com.panoli707.aetherio.nativeapp.player.FIND_SOURCES"
         const val EXTRA_WATCH_TARGET = "com.panoli707.aetherio.nativeapp.player.WATCH_TARGET"
+        const val EXTRA_NEXT_TARGET = "com.panoli707.aetherio.nativeapp.player.NEXT_TARGET"
         const val EXTRA_PROVIDER_HEADERS = "com.panoli707.aetherio.nativeapp.player.PROVIDER_HEADERS"
         const val EXTRA_SUBTITLES = "com.panoli707.aetherio.nativeapp.player.SUBTITLES"
         private const val TAG = "AetherioNativePlayer"

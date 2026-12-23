@@ -11,6 +11,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -28,17 +32,16 @@ import com.panoli707.aetherio.nativeapp.data.*
 @Composable
 internal fun AnimeScreen(state: AppState, scroll: LazyListState, onSelect: (MediaItem) -> Unit,
     onContinue: (WatchProgress) -> Unit, onAiring: () -> Unit, onBack: (() -> Unit)? = null) {
-    val current = LibraryCatalog.currentAnime(state)
+    var animeFilter by rememberSaveable { mutableStateOf(LibraryCatalog.AnimeFilter.ALL) }
+    val current = LibraryCatalog.currentAnime(state, animeFilter)
     val continuing = LibraryCatalog.currentProgress(state, current)
     val hero = current.firstOrNull()
-    Column(Modifier.fillMaxSize()) {
-    if (onBack != null) ScreenHeader("Estás viendo", onBack)
-    BoxWithConstraints(Modifier.weight(1f)) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         val columns = posterColumns(maxWidth)
         LazyColumn(state = scroll, modifier = Modifier.fillMaxSize().testTag("animeScroll"),
             contentPadding = PaddingValues(bottom = 120.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
             item(key = "animeHeader") {
-                if (hero == null) ScreenHeader("Anime") else Box(Modifier.fillMaxWidth().height((maxWidth / (16f / 9f)).coerceAtMost(260.dp))) {
+                if (hero == null) Spacer(Modifier.height(1.dp)) else Box(Modifier.fillMaxWidth().height((maxWidth / (16f / 9f)).coerceAtMost(260.dp) + if (onBack != null) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 80.dp else 0.dp)) {
                     CanonicalPoster(hero, Modifier.fillMaxSize(), portrait = false)
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Ink))))
                     Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
@@ -49,41 +52,80 @@ internal fun AnimeScreen(state: AppState, scroll: LazyListState, onSelect: (Medi
             }
             item(key = "animeContinue") {
                 if (hero == null || continuing.isEmpty()) Text("Continuar viendo", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(18.dp))
-                if (continuing.isEmpty()) Text("Los episodios que dejes a medias aparecerán aquí con su posición guardada.", color = Muted, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
+                if (continuing.isEmpty()) Text("Los episodios a medias y el siguiente capítulo de tus animes en seguimiento aparecerán aquí.", color = Muted, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
                 else LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(continuing, key = { it.target.key }) { progress ->
+                        val upcoming = !progress.watched && progress.positionMs == 0L && progress.durationMs == 0L
                         Column(Modifier.width(280.dp).clickable(onClickLabel = "Continuar ${progress.target.item.title}") { onContinue(progress) }) {
                             if (progress.target.episode != null)
                                 EpisodeArtwork(progress.target.imageUrl, progress.target.item, Modifier.fillMaxWidth().height(158.dp).clip(RoundedCornerShape(14.dp)))
                             else CanonicalPoster(progress.target.item, Modifier.fillMaxWidth().height(158.dp).clip(RoundedCornerShape(14.dp)),
                                 portrait = false)
-                            LinearProgressIndicator(progress = { progress.fraction }, modifier = Modifier.fillMaxWidth(), color = Accent, trackColor = Outline)
+                            if (!upcoming) LinearProgressIndicator(progress = { progress.fraction }, modifier = Modifier.fillMaxWidth(), color = Accent, trackColor = Outline)
                             Text(progress.target.episodeTitle.ifBlank { progress.target.item.title }, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
-                            Text("T${progress.target.season} · E${progress.target.episode} · ${progress.target.item.title}", color = Muted,
+                            Text(if (upcoming) "Siguiente capítulo · E${progress.target.episode} · ${progress.target.item.title}"
+                                else "T${progress.target.season} · E${progress.target.episode} · ${progress.target.item.title}", color = Muted,
                                 style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${watchTime(progress.positionMs)} / ${watchTime(progress.durationMs)}", style = MaterialTheme.typography.bodySmall)
+                            Text(if (upcoming) "Aún no empezado" else "${watchTime(progress.positionMs)} / ${watchTime(progress.durationMs)}", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
             }
             item(key = "watchingHeading") {
-                Text("Estás viendo", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 18.dp).padding(top = 28.dp, bottom = 12.dp))
-                Text("En seguimiento · ${state.animeSeason.season.label}", color = Muted, modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(top = 28.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Estás viendo", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                    var filterExpanded by remember { mutableStateOf(false) }
+                    Box {
+                        OutlinedButton(onClick = { filterExpanded = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
+                            Icon(Icons.Default.FilterList, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(animeFilter.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Icon(Icons.Default.ExpandMore, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                        DropdownMenu(expanded = filterExpanded, onDismissRequest = { filterExpanded = false }) {
+                            LibraryCatalog.AnimeFilter.entries.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.label) },
+                                    leadingIcon = { if (animeFilter == option) Icon(Icons.Default.Check, contentDescription = null) },
+                                    onClick = { animeFilter = option; filterExpanded = false },
+                                    modifier = Modifier.testTag("animeFilter:${option.name}")
+                                )
+                            }
+                        }
+                    }
+                }
+                Text(if (animeFilter == LibraryCatalog.AnimeFilter.CURRENT_SEASON) "En seguimiento · ${state.animeSeason.season.label}"
+                    else if (animeFilter == LibraryCatalog.AnimeFilter.OTHER_SEASONS) "Animes que sigues de otras temporadas"
+                    else "Temporada actual y otras temporadas",
+                    color = Muted, modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp))
             }
             if (current.isEmpty()) item(key = "watchingEmpty") {
                 if (state.animeSeason.loading) LoadingRow("Consultando tu temporada…")
-                else StatusMessage("Sin animes en curso de esta temporada", "El historial de otras temporadas está en Biblioteca.", "Ver temporada actual", onAiring)
+                else StatusMessage(
+                    when (animeFilter) {
+                        LibraryCatalog.AnimeFilter.CURRENT_SEASON -> "Sin animes seguidos de esta temporada"
+                        LibraryCatalog.AnimeFilter.OTHER_SEASONS -> "No sigues animes de otras temporadas"
+                        LibraryCatalog.AnimeFilter.ALL -> "No hay animes en seguimiento"
+                    },
+                    when (animeFilter) {
+                        LibraryCatalog.AnimeFilter.CURRENT_SEASON -> "Los animes que sigues de otras temporadas no aparecen con este filtro."
+                        LibraryCatalog.AnimeFilter.OTHER_SEASONS -> "Los animes de la temporada actual no aparecen con este filtro."
+                        LibraryCatalog.AnimeFilter.ALL -> "Sigue animes desde su ficha para verlos aquí."
+                    },
+                    if (animeFilter == LibraryCatalog.AnimeFilter.CURRENT_SEASON) "Ver temporada actual" else null, onAiring)
             }
-            itemsIndexed(current.chunked(columns), key = { _, row -> "watching:${row.first().key}" }) { _, row ->
+            itemsIndexed(current.chunked(columns), key = { _, row -> "watching:${row.first().animeEntryId ?: row.first().key}" }) { _, row ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     row.forEach { item ->
                         val watched = state.watchProgress.filter { LibraryCatalog.matchesCurrent(item, it.target) && it.watched && (it.target.season ?: 0) > 0 }
                             .distinctBy { it.target.key }.size
-                        val progress = WatchProgressRules.latest(state.watchProgress, item)?.takeIf { !it.watched && it.positionMs > 0 }
+                        val progress = state.watchProgress.filter { LibraryCatalog.matchesCurrent(item, it.target) }
+                            .maxByOrNull { it.updatedAt }?.takeIf { !it.watched && it.positionMs > 0 }
                         Column(Modifier.weight(1f)) {
                             Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(14.dp))
-                                .testTag("watchingArt:${item.key}").clickable(onClickLabel = "Ver ${item.title}") { onSelect(item) }) {
+                                .testTag("watchingArt:${item.animeEntryId ?: item.key}").clickable(onClickLabel = "Ver ${item.title}") { onSelect(item) }) {
                                 CanonicalPoster(item, Modifier.fillMaxSize())
                                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Ink))))
                                 Text(if (item.episodeCount != null) "$watched/${item.episodeCount} vistos" else "$watched vistos",
@@ -98,7 +140,7 @@ internal fun AnimeScreen(state: AppState, scroll: LazyListState, onSelect: (Medi
                 }
             }
         }
-    }
+        if (onBack != null) Box(Modifier.align(Alignment.TopCenter)) { ScreenHeader("", onBack) }
     }
 }
 

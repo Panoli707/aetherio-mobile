@@ -20,7 +20,7 @@ class ThemeColorSettingsTest {
     @Test fun profileOpensColorWindowAndAppliesPalette() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         loadThemePalette(context)
-        val original = ThemePalette.entries.firstOrNull { it.accent == Accent } ?: ThemePalette.VIOLET
+        val original = ThemePalette.entries.firstOrNull { it.accent == Accent } ?: ThemePalette.GRAY
         val originalTransparency = TransparentControlsEnabled
         try {
             compose.setContent {
@@ -29,15 +29,19 @@ class ThemeColorSettingsTest {
                 }
             }
 
-            compose.onNodeWithText("Diseño de Aetherio").performScrollTo().performClick()
+            compose.onNodeWithText("Apariencia").performScrollTo().performClick()
             compose.onNodeWithTag("themeColorSettings").assertExists()
-            compose.onNodeWithText("Colores de Aetherio").assertExists()
+            compose.onNodeWithText("Combinación de colores").assertExists()
             compose.onNodeWithText("Botón de ejemplo").assertDoesNotExist()
             compose.onNodeWithText("El cambio se aplica al instante y se guarda en este dispositivo.").assertDoesNotExist()
-            compose.onNodeWithTag("themePalette:BLUE").performClick()
+            compose.onNodeWithTag("themePalette:BLUE").performScrollTo().performClick()
             compose.runOnIdle { check(Accent == ThemePalette.BLUE.accent) }
-            compose.onNodeWithTag("themeTransparency").performClick()
-            compose.runOnIdle { check(TransparentControlsEnabled && AppButtonAlpha < 1f) }
+            compose.onNodeWithTag("themePalette:GRAY").performScrollTo().performClick()
+            compose.runOnIdle { check(Accent == ThemePalette.GRAY.accent && Ink == ThemePalette.GRAY.background) }
+            compose.onNodeWithTag("themePalette:TEAL").performScrollTo().performClick()
+            compose.runOnIdle { check(Accent == ThemePalette.TEAL.accent && Panel == ThemePalette.TEAL.surface) }
+            compose.onNodeWithTag("themeTransparency").performScrollTo().performClick()
+            compose.runOnIdle { check(TransparentControlsEnabled != originalTransparency) }
             compose.onNodeWithContentDescription("Volver").performClick()
             compose.onNodeWithText("Mi espacio").assertExists()
         } finally {

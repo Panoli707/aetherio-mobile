@@ -6,6 +6,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AnimeTrackingTest {
+    @Test fun pendingProgressCannotBeReplayedOnAnotherAccountOrWithoutKnownOwner() {
+        assertTrue(AnimeSyncRules.pendingOwnerMatches(123, 123))
+        assertFalse(AnimeSyncRules.pendingOwnerMatches(123, 456))
+        assertFalse(AnimeSyncRules.pendingOwnerMatches(123, null))
+        assertFalse(AnimeSyncRules.pendingOwnerMatches(-1, 123))
+    }
+    @Test fun rewatchStartedRemotelyAdvancesAndCompletesWithoutALocalBaseline() {
+        val entry = AnimeEntry(1, 1, null, "Anime", episodes = 12, progress = 5,
+            status = AnimeStatus.REWATCHING, airingFinished = true)
+        assertEquals(AnimeStatus.REWATCHING, AnimeSyncRules.playbackStatus(entry, 6))
+        assertEquals(AnimeStatus.COMPLETED, AnimeSyncRules.playbackStatus(entry, 12))
+        assertEquals(AnimeStatus.WATCHING, AnimeSyncRules.playbackStatus(entry.copy(status = AnimeStatus.PLANNED), 6))
+        assertEquals(AnimeStatus.WATCHING, AnimeSyncRules.playbackStatus(entry.copy(status = AnimeStatus.WATCHING, airingFinished = false), 12))
+    }
     private val pending = OAuthPending(AnimeService.ANILIST, "s".repeat(96), "v".repeat(96), 1000)
     private fun callback(state: String = pending.state) = "aetherio://oauth/anilist#access_token=${"t".repeat(40)}&token_type=Bearer&expires_in=3600&state=$state"
     @Test fun mobileFlowsUseAniListImplicitAndMalPlainPkceWithoutEmbeddedSecrets() {
@@ -87,10 +101,11 @@ class AnimeTrackingTest {
         assertEquals(0, AnimeSyncRules.contiguous(AnimeEntry(102, 102, null, "Second", episodes = 12), history, index))
     }
     @Test fun addingAnimeChoosesPlannedWatchingOrCompletedFromLocalProgress() {
-        val series = AnimeEntry(1, 1, null, "Series", episodes = 12)
+        val series = AnimeEntry(1, 1, null, "Series", episodes = 12, airingFinished = true)
         assertEquals(AnimeStatus.PLANNED, AnimeSyncRules.initialStatus(series, 0))
         assertEquals(AnimeStatus.WATCHING, AnimeSyncRules.initialStatus(series, 4))
         assertEquals(AnimeStatus.COMPLETED, AnimeSyncRules.initialStatus(series, 12))
+        assertEquals(AnimeStatus.WATCHING, AnimeSyncRules.initialStatus(series.copy(airingFinished = false), 12))
         assertEquals(AnimeStatus.COMPLETED, AnimeSyncRules.initialStatus(series.copy(movie = true, episodes = 1), 1))
     }
 }

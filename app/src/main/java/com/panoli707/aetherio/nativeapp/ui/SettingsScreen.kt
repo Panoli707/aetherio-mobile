@@ -73,7 +73,7 @@ internal fun SettingsScreen(state: AppState, onRename: (String) -> Unit, onLink:
             if (selected == null) {
                 Column(Modifier.statusBarsPadding().padding(horizontal = 20.dp).padding(top = 22.dp, bottom = 18.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                    Text("Configuración", fontSize = 36.sp, fontWeight = FontWeight.Bold, lineHeight = 42.sp,
+                    Text("Configuración", style = MaterialTheme.typography.headlineLarge,
                         modifier = Modifier.semantics { heading() })
                     OutlinedTextField(value = search, onValueChange = { search = it.take(120) },
                         placeholder = { Text("Buscar en ajustes…") }, singleLine = true,
@@ -97,8 +97,8 @@ internal fun SettingsScreen(state: AppState, onRename: (String) -> Unit, onLink:
                     if (visible.isNotEmpty()) Column(Modifier.padding(horizontal = 18.dp).padding(bottom = 20.dp)) {
                         Text(groupTitle, color = Muted, style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.padding(start = 8.dp, bottom = 10.dp).semantics { heading() })
-                        Surface(color = Cream.copy(alpha = .045f), shape = RoundedCornerShape(28.dp),
-                            border = BorderStroke(1.dp, Cream.copy(alpha = .07f))) {
+                        Surface(color = Panel, shape = RoundedCornerShape(18.dp),
+                            border = BorderStroke(1.dp, Outline.copy(alpha = .4f))) {
                             Column {
                                 visible.forEachIndexed { index, section ->
                                     if (index > 0) HorizontalDivider(Modifier.padding(start = 84.dp, end = 20.dp), color = Cream.copy(alpha = .06f))
@@ -149,14 +149,14 @@ internal fun SettingsScreen(state: AppState, onRename: (String) -> Unit, onLink:
 @Composable
 private fun SettingsDestination(section: SettingsSection, onClick: () -> Unit) {
     Surface(onClick = onClick, color = Color.Transparent, modifier = Modifier.fillMaxWidth().testTag("setting:${section.name}")) {
-        Row(Modifier.padding(horizontal = 18.dp, vertical = 22.dp), verticalAlignment = Alignment.CenterVertically,
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Box(Modifier.size(48.dp).background(Cream.copy(alpha = .08f), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
-                Icon(section.icon, null, tint = Cream, modifier = Modifier.size(25.dp))
+            Box(Modifier.size(40.dp).background(AccentContainer, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                Icon(section.icon, null, tint = OnAccentContainer, modifier = Modifier.size(22.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(section.title, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-                Text(section.summary, color = Muted, style = MaterialTheme.typography.bodyMedium)
+                Text(section.title, style = MaterialTheme.typography.titleMedium)
+                Text(section.summary, color = Muted, style = MaterialTheme.typography.bodySmall)
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Muted.copy(alpha = .65f), modifier = Modifier.size(20.dp))
         }

@@ -195,7 +195,7 @@ class HomeDesignTest {
         compose.setContent {
             AetherioApp(AppState(heroes = listOf(movie), homeLoading = false), UpdateState(),
                 onSelectMedia = {}, onToggleSaved = {}, onSearch = {}, onRetryHome = {}, onRetryDetail = {},
-                onSelectSeason = {}, onRenameProfile = { renamed = it }, onOpenVideo = { _, _ -> },
+                onSelectSeason = {}, onRenameProfile = { renamed = it }, onOpenVideo = { _, _, _ -> },
                 onAddAddon = {}, onRemoveAddon = {}, onDesktopSourceToggle = { _, _ -> },
                 onRequestSources = { _, _, _ -> }, onDismissSources = {}, onPlaySource = { _, _ -> },
                 onUpdateAction = {}, onAutomaticUpdatesChange = {})

@@ -32,6 +32,7 @@ import com.panoli707.aetherio.nativeapp.data.UpdateViewModel
 import com.panoli707.aetherio.nativeapp.data.WatchProgressCodec
 import com.panoli707.aetherio.nativeapp.data.DetailLinks
 import com.panoli707.aetherio.nativeapp.data.SourcePlayback
+import com.panoli707.aetherio.nativeapp.data.WatchTarget
 import org.json.JSONArray
 import org.json.JSONObject
 import com.panoli707.aetherio.nativeapp.player.MediaUrlPolicy
@@ -80,8 +81,10 @@ class MainActivity : ComponentActivity() {
             val updates by updateModel.state.collectAsStateWithLifecycle()
             val activityState by lifecycle.currentStateFlow.collectAsStateWithLifecycle()
             val videoLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-                if (result.resultCode == RESULT_OK && result.data?.getBooleanExtra(VideoActivity.EXTRA_FIND_SOURCES, false) == true) {
-                    model.reopenPlaybackSources()
+                if (result.resultCode == RESULT_OK) {
+                    val next = WatchProgressCodec.decodeTarget(result.data?.getStringExtra(VideoActivity.EXTRA_NEXT_TARGET))
+                    if (next != null) model.playEpisodeTarget(next)
+                    else if (result.data?.getBooleanExtra(VideoActivity.EXTRA_FIND_SOURCES, false) == true) model.reopenPlaybackSources()
                 }
             }
             val installLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
@@ -113,12 +116,14 @@ class MainActivity : ComponentActivity() {
                     } ?: "Reproductor"
                     model.rememberPlaybackQuery(fromSources = true)
                     val watchTarget = model.playbackTarget(source.addonId in setOf("pc:animeav1", "pc:animes"))
+                    val nextTarget = watchTarget?.let(model::nextEpisodeTarget)
                     val target = Intent(this, VideoActivity::class.java)
                         .putExtra(VideoActivity.EXTRA_TITLE, title)
                         .putExtra(VideoActivity.EXTRA_OVERVIEW, query?.item?.overview?.take(4000))
                         .putExtra(VideoActivity.EXTRA_PROVIDER, source.providerName)
                         .putExtra(VideoActivity.EXTRA_HAS_SOURCES, query != null)
                         .putExtra(VideoActivity.EXTRA_WATCH_TARGET, watchTarget?.let(WatchProgressCodec::encodeTarget))
+                        .putExtra(VideoActivity.EXTRA_NEXT_TARGET, nextTarget?.let(WatchProgressCodec::encodeTarget))
                         .putExtra(VideoActivity.EXTRA_SUBTITLES, JSONArray().apply {
                             source.subtitles.forEach { sub -> put(JSONObject().put("id", sub.id).put("url", sub.url)
                                 .put("lang", sub.lang).put("mimeType", sub.mimeType)) }
@@ -196,19 +201,20 @@ class MainActivity : ComponentActivity() {
                 onAddAddon = model::addAddon,
                 onRemoveAddon = model::removeAddon,
                 onDesktopSourceToggle = model::setDesktopSourceEnabled,
-                onRequestSources = model::requestSources,
+                onRequestSources = { item, season, episode -> model.requestSources(item, season, episode) },
                 onDismissSources = model::dismissSources,
                 onUpdateAction = updateModel::onAction,
                 onAutomaticUpdatesChange = updateModel::setAutomatic,
                 onPlaySource = launchSource,
-                onOpenVideo = { url, format ->
+                onOpenVideo = { url, format, watchTarget ->
                     try {
                         val validated = MediaUrlPolicy.validate(url)
                         model.rememberPlaybackQuery(fromSources = false)
                         videoLauncher.launch(Intent(this, VideoActivity::class.java)
                             .putExtra(VideoActivity.EXTRA_URL, validated)
                             .putExtra(VideoActivity.EXTRA_MIME, format.mimeType)
-                            .putExtra(VideoActivity.EXTRA_TITLE, "Reproducción por enlace"))
+                            .putExtra(VideoActivity.EXTRA_TITLE, "Reproducción por enlace")
+                            .putExtra(VideoActivity.EXTRA_WATCH_TARGET, watchTarget?.let(WatchProgressCodec::encodeTarget)))
                     } catch (_: Exception) {
                         Toast.makeText(this, "No se pudo abrir el vídeo. Usa una URL HTTPS directa válida.", Toast.LENGTH_LONG).show()
                     }
@@ -219,6 +225,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        model.refreshLocalLibrary()
+        model.retryAnimeProgress()
         model.startHubSync()
         updateModel.checkForUpdates()
     }

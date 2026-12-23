@@ -98,7 +98,7 @@ class DesktopHomeDesignTest {
         val platformRow = CatalogSection("streaming.netflix.movie.popular", "Películas populares", listOf(movie))
         compose.setContent {
             AetherioApp(state.value, UpdateState(), onSelectMedia = {}, onToggleSaved = {}, onSearch = {}, onRetryHome = {},
-                onRetryDetail = {}, onSelectSeason = {}, onRenameProfile = {}, onOpenVideo = { _, _ -> }, onAddAddon = {},
+                onRetryDetail = {}, onSelectSeason = {}, onRenameProfile = {}, onOpenVideo = { _, _, _ -> }, onAddAddon = {},
                 onRemoveAddon = {}, onDesktopSourceToggle = { _, _ -> }, onRequestSources = { _, _, _ -> }, onDismissSources = {},
                 onPlaySource = { _, _ -> }, onUpdateAction = {}, onAutomaticUpdatesChange = {}, onBrowse = { id, _ ->
                     state.value = state.value.copy(browse = CatalogBrowseState(id, "Netflix", listOf(platformRow)))
@@ -106,7 +106,11 @@ class DesktopHomeDesignTest {
         }
         compose.onNodeWithTag("catalogLink:platform:netflix").performClick()
         compose.onNodeWithTag("catalogBrowse").assertIsDisplayed()
-        compose.onNodeWithText("Netflix").assertIsDisplayed()
+        compose.onNodeWithTag("platformHeroLogo").assertIsDisplayed()
+        compose.onNodeWithText("En tendencia ahora").assertIsDisplayed()
+        compose.onNodeWithText("Disfruta de series, películas, documentales y producciones originales de todo el mundo, con historias para todos los gustos.").assertIsDisplayed()
+        compose.onNodeWithTag("platformType:Películas").performClick().assertIsSelected()
+        compose.onNodeWithTag("catalogItems:streaming.netflix.movie.popular").assertExists()
         compose.onNodeWithContentDescription("Ver Películas populares").performClick()
         compose.onNodeWithText(movie.title).assertIsDisplayed()
         compose.onNodeWithContentDescription("Volver").performClick()

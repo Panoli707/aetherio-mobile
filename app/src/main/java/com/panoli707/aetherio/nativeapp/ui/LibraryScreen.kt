@@ -59,14 +59,6 @@ internal fun LibraryScreen(state: AppState, scroll: LazyGridState, filter: Strin
                     bottom = 132.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 if (!discover) {
-                    item(key = "summary", span = { GridItemSpan(maxLineSpan) }) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("En curso, vistos y guardados", color = Muted)
-                            Text("${entries.size} en tu biblioteca · ${entries.count { it.item.type == MediaType.MOVIE }} películas · ${entries.count { it.item.type == MediaType.SERIES }} series y anime",
-                                style = MaterialTheme.typography.bodySmall, color = Muted)
-                            LibraryAniList(state.animeTracking.connections.getValue(AnimeService.ANILIST), personalActions)
-                        }
-                    }
                     item(key = "filters", span = { GridItemSpan(maxLineSpan) }) {
                         Column {
                             LazyRow(Modifier.testTag("libraryFilters"), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

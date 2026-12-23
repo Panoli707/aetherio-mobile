@@ -7,6 +7,7 @@ import coil.imageLoader
 import coil.decode.SvgDecoder
 
 class AetherioApplication : Application(), ImageLoaderFactory {
+    internal val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
     internal val animeTracking by lazy { com.panoli707.aetherio.nativeapp.data.AnimeTrackingStore(this) }
     internal val mediaDownloads by lazy { com.panoli707.aetherio.nativeapp.downloads.MediaDownloads(this) }
     internal var downloadHttpClientOverride: okhttp3.OkHttpClient? = null

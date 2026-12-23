@@ -29,6 +29,7 @@ import com.panoli707.aetherio.nativeapp.data.SectionStyle
 import com.panoli707.aetherio.nativeapp.data.StreamSource
 import com.panoli707.aetherio.nativeapp.data.EpisodeItem
 import com.panoli707.aetherio.nativeapp.data.WatchProgress
+import com.panoli707.aetherio.nativeapp.data.WatchTarget
 import com.panoli707.aetherio.nativeapp.data.MediaTrailer
 import com.panoli707.aetherio.nativeapp.data.EpisodeWatchScope
 import com.panoli707.aetherio.nativeapp.data.SeriesIdentity
@@ -50,7 +51,7 @@ fun AetherioApp(
     onRetryDetail: () -> Unit,
     onSelectSeason: (Int) -> Unit,
     onRenameProfile: (String) -> Unit,
-    onOpenVideo: (String, VideoFormat) -> Unit,
+    onOpenVideo: (String, VideoFormat, WatchTarget?) -> Unit,
     onAddAddon: (String) -> Unit,
     onRemoveAddon: (String) -> Unit,
     onDesktopSourceToggle: (String, Boolean) -> Unit,
@@ -94,6 +95,7 @@ fun AetherioApp(
     var parentCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
     var detailKey by rememberSaveable { mutableStateOf<String?>(null) }
     var linkOpen by rememberSaveable { mutableStateOf(false) }
+    var manualWatchTarget by remember { mutableStateOf<WatchTarget?>(null) }
     var handledProfileRequest by rememberSaveable { mutableStateOf(0) }
     var handledDownloadsRequest by rememberSaveable { mutableStateOf(0) }
     LaunchedEffect(profileRequest, downloadsRequest) {
@@ -172,7 +174,7 @@ fun AetherioApp(
                                  if (state.selectedItem?.key != selected.key) onSelectMedia(selected)
                              }
                              DetailScreen(state, selected, detailScroll, closeTop, onToggleSaved, onRetryDetail, onSelectSeason,
-                                   { focus.clearFocus(); linkOpen = true }, onRequestSources, onEpisodeWatchAction, onToggleWatching, onOpenExternal, select,
+                                    { target -> focus.clearFocus(); manualWatchTarget = target; linkOpen = true }, onRequestSources, onEpisodeWatchAction, onToggleWatching, onOpenExternal, select,
                                      onPlayTrailer, onPrepareDownloads,
                                      onSaveMediaState = { media, season, value -> personalActions.saveMediaState(media, season, value) },
                                      onRemoveMedia = { media, complete -> personalActions.removeMedia(media, complete) })
@@ -215,13 +217,14 @@ fun AetherioApp(
                                     onLoadWatchingCalendar, onLeaveMovieTvCalendar)
                                 "library" -> LibraryScreen(state, libraryScroll, state.libraryFilters.type, {}, select, openSearch,
                                     onFilters = onLibraryFilters, onDiscover = onDiscover, personalActions = personalActions)
-                                 "settings" -> SettingsScreen(state, onRenameProfile, { focus.clearFocus(); linkOpen = true }, onAddAddon, onRemoveAddon, onDesktopSourceToggle,
+                                 "settings" -> SettingsScreen(state, onRenameProfile, { focus.clearFocus(); manualWatchTarget = null; linkOpen = true }, onAddAddon, onRemoveAddon, onDesktopSourceToggle,
                                      updates, onUpdateAction, onAutomaticUpdatesChange, onHomePreferencesChange, personalActions, select)
                                   "profile" -> ProfileSpace(state, onRenameProfile, personalActions, { tab = "home" },
                                       select, initialDownloads = directDownloads, navigationRequest = maxOf(profileRequest, downloadsRequest))
-                                else -> HomeScreen(state, homeScroll, pager, !linkOpen && state.sourceQuery == null && !updates.noticeVisible,
-                                     select, { parentCategoryId = null; categoryId = it }, onRetryHome, onContinue, onLoadAnimeSeason,
-                                     onProfile = { focus.clearFocus(); directDownloads = false; tab = "profile" })
+                                 else -> HomeScreen(state, homeScroll, pager, !linkOpen && state.sourceQuery == null && !updates.noticeVisible,
+                                      select, { parentCategoryId = null; categoryId = it }, onRetryHome, onContinue, onLoadAnimeSeason,
+                                      onProfile = { focus.clearFocus(); directDownloads = false; tab = "profile" },
+                                      profileAppearance = state.profileAppearance)
                             }
                         }
                         if (!imeVisible) FloatingNavigation(tab, tab == "home" && collapsed, { target ->
@@ -232,7 +235,8 @@ fun AetherioApp(
                     }
                 }
             }
-            if (linkOpen && state.sourceQuery == null) VideoLinkDialog(onDismiss = { focus.clearFocus(); linkOpen = false }, onOpenVideo = onOpenVideo)
+            if (linkOpen && state.sourceQuery == null) VideoLinkDialog(onDismiss = { focus.clearFocus(); linkOpen = false },
+                onOpenVideo = { url, format -> onOpenVideo(url, format, manualWatchTarget); manualWatchTarget = null })
             state.sourceQuery?.let { query ->
                 key(query.key) {
                     SourceSheet(state, query, onDismissSources, { source, format ->

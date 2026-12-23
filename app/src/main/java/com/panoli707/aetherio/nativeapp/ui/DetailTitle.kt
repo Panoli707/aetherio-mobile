@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import coil.ImageLoader
 import coil.imageLoader
@@ -58,11 +59,24 @@ internal fun DetailTitle(item: MediaItem, modifier: Modifier = Modifier,
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.headlineLarge.copy(textAlign = TextAlign.Center,
         shadow = if (insideArtwork) androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 6f) else null)
+    val minimumFontSize = MaterialTheme.typography.bodyLarge.fontSize
     BoxWithConstraints(modifier.testTag("detailTitle").semantics {
         stateDescription = if (loading && !inspection) "Cargando logo" else "Título preparado"
     }, contentAlignment = Alignment.Center) {
         val widthPx = with(density) { maxWidth.roundToPx().coerceAtLeast(1) }
-        val textSize = measurer.measure(AnnotatedString(item.title), style, constraints = Constraints(maxWidth = widthPx)).size
+        val fallbackStyle = remember(item.title, widthPx, style, minimumFontSize, measurer) {
+            val longestWord = item.title.split(Regex("\\s+")).maxOfOrNull { word ->
+                measurer.measure(AnnotatedString(word), style, softWrap = false, maxLines = 1).size.width
+            } ?: 0
+            if (longestWord > widthPx) style.copy(fontSize =
+                (style.fontSize.value * widthPx / longestWord).coerceIn(
+                    minOf(minimumFontSize.value, style.fontSize.value), style.fontSize.value).sp)
+            else style
+        }
+        val fallbackMaxLines = if (loading || insideArtwork) 3 else Int.MAX_VALUE
+        val fallbackOverflow = if (loading || insideArtwork) TextOverflow.Ellipsis else TextOverflow.Clip
+        val textSize = measurer.measure(AnnotatedString(item.title), fallbackStyle, maxLines = fallbackMaxLines,
+            overflow = fallbackOverflow, constraints = Constraints(maxWidth = widthPx)).size
         // A valid logo must not inherit hundreds of dp of blank space from a novel-length title.
         // Only the final written fallback expands; the loading/decoded-logo frame stays fixed.
         val logoHeight = (if (compact) 72.dp else 112.dp).coerceAtMost(maxHeight)
@@ -108,9 +122,8 @@ internal fun DetailTitle(item: MediaItem, modifier: Modifier = Modifier,
                     drawContent()
                 }, contentScale = ContentScale.Fit, alignment = if (insideArtwork) Alignment.BottomCenter else Alignment.Center)
             }
-            else if (!pending) Text(item.title, Modifier.fillMaxWidth().testTag("detailTitleText"), style = style,
-                maxLines = if (loading || insideArtwork) 3 else Int.MAX_VALUE,
-                overflow = if (loading || insideArtwork) TextOverflow.Ellipsis else TextOverflow.Clip)
+            else if (!pending) Text(item.title, Modifier.fillMaxWidth().testTag("detailTitleText"), style = fallbackStyle,
+                maxLines = fallbackMaxLines, overflow = fallbackOverflow)
         }
     }
 }

@@ -54,7 +54,7 @@ data class PersonalActions(
     val downloadAction: (String, String, Int?) -> Unit = { _, _, _ -> },
 )
 
-private val ProfileColors = listOf(Color(0xFF164E63), Color(0xFF4C1D95), Color(0xFF065F46), Color(0xFF7C2D12), Color(0xFF1E3A8A), Color(0xFF831843))
+private val ProfileColors get() = listOf(AccentContainer, Color(0xFF4C1D95), Color(0xFF065F46), Color(0xFF7C2D12), Color(0xFF1E3A8A), Color(0xFF831843))
 
 @Composable
 internal fun ProfileAvatar(appearance: ProfileAppearance, modifier: Modifier = Modifier) {
@@ -68,10 +68,12 @@ internal fun ProfileAvatar(appearance: ProfileAppearance, modifier: Modifier = M
 }
 
 @Composable
-private fun ProfileBanner(appearance: ProfileAppearance, modifier: Modifier = Modifier) {
+private fun ProfileBanner(appearance: ProfileAppearance, modifier: Modifier = Modifier, protectHeader: Boolean = false) {
     Box(modifier.background(Brush.linearGradient(listOf(ProfileColors[appearance.bannerStyle], Ink)))) {
         if (appearance.bannerPath != null) AsyncImage(appearance.bannerPath, "Banner del perfil local", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Ink))))
+        Box(Modifier.fillMaxSize().background(if (protectHeader) Brush.verticalGradient(
+            0f to Color.Black.copy(alpha = .72f), .55f to Color.Black.copy(alpha = .80f), 1f to Ink)
+            else Brush.verticalGradient(listOf(Color.Transparent, Ink))))
     }
 }
 
@@ -91,8 +93,8 @@ internal fun ProfileSpace(state: AppState, onRename: (String) -> Unit, actions: 
         "downloads" -> DownloadsScreen(state, actions) { page = "profile" }
         "sync" -> SyncPreferencesScreen(state, actions) { page = "profile" }
         else -> Box(Modifier.fillMaxSize().background(Ink).testTag("profileSpace")) {
-            ProfileBanner(state.profileAppearance, Modifier.fillMaxWidth().height(380.dp))
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 132.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            ProfileBanner(state.profileAppearance, Modifier.fillMaxWidth().height(380.dp), protectHeader = true)
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 132.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 item {
                     Column(Modifier.statusBarsPadding().padding(horizontal = 22.dp).padding(top = 12.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -107,23 +109,20 @@ internal fun ProfileSpace(state: AppState, onRename: (String) -> Unit, actions: 
                     }
                 }
                 item {
-                    Surface(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), shape = RoundedCornerShape(26.dp),
-                        color = Panel.copy(alpha = if (TransparentControlsEnabled) .20f else .85f), border = BorderStroke(1.dp, Outline)) {
-                        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            ProfileAvatar(state.profileAppearance, Modifier.size(72.dp))
-                            Column(Modifier.weight(1f)) {
+                    Surface(onClick = { page = "edit" }, modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth()
+                        .testTag("editProfile"), shape = RoundedCornerShape(18.dp),
+                        color = Panel.copy(alpha = if (TransparentControlsEnabled) .88f else .97f),
+                        border = BorderStroke(1.dp, Accent.copy(alpha = .22f))) {
+                        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            ProfileAvatar(state.profileAppearance, Modifier.size(64.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(state.profileName, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text("Avatar, banner y nombre", color = Muted, style = MaterialTheme.typography.bodySmall,
                                     maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text("Editar perfil", color = Accent, style = MaterialTheme.typography.labelLarge)
                             }
-                            OutlinedButton(onClick = { page = "edit" },
-                                modifier = Modifier.testTag("editProfile"),
-                                shape = RoundedCornerShape(50),
-                                border = BorderStroke(1.dp, Accent.copy(alpha = if (TransparentControlsEnabled) .5f else .7f)),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Accent)) {
-                                Text("Editar perfil ›", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
+                            Icon(Icons.Default.Edit, null, tint = Accent, modifier = Modifier.size(22.dp))
                         }
                     }
                 }
@@ -133,8 +132,8 @@ internal fun ProfileSpace(state: AppState, onRename: (String) -> Unit, actions: 
                 } }
                 item {
                     Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("PERSONALIZACIÓN", color = Muted, style = MaterialTheme.typography.labelLarge)
-                        ProfileDestination("Diseño de Aetherio", "Colores y apariencia de la app", Icons.Default.Palette, { page = "colors" })
+                        Text("Personalización", color = Muted, style = MaterialTheme.typography.titleMedium)
+                        ProfileDestination("Apariencia", "Colores y superficies de la app", Icons.Default.Palette, { page = "colors" })
                         ProfileDestination("Descargas", "Cola, almacenamiento y vídeos sin conexión", Icons.Default.Download, { page = "downloads" })
                         ProfileDestination("Preferencias de sincronización", "Gestiona la sincronización con tus cuentas", Icons.Default.Sync, { page = "sync" })
                     }
@@ -171,10 +170,12 @@ private fun SyncPreferencesScreen(state: AppState, actions: PersonalActions, onB
 
 @Composable
 private fun ProfileDestination(title: String, summary: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(20.dp), color = Panel.copy(alpha = if (TransparentControlsEnabled) .22f else 1f),
-        border = BorderStroke(1.dp, Outline), modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Icon(icon, null, tint = Accent)
+    Surface(onClick = onClick, shape = RoundedCornerShape(16.dp), color = Panel.copy(alpha = if (TransparentControlsEnabled) .88f else 1f),
+        border = BorderStroke(1.dp, Outline.copy(alpha = .4f)), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(AccentContainer), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = OnAccentContainer, modifier = Modifier.size(22.dp))
+            }
             Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleMedium); Text(summary, color = Muted, style = MaterialTheme.typography.bodySmall) }
             Text("›", color = Muted)
         }
@@ -198,7 +199,7 @@ private fun AnimeConnectionCard(service: AnimeService, connection: AnimeConnecti
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().testTag("account:${service.name}")) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("LISTAS · ${service.label}", color = Muted, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            Text(service.label, color = Muted, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             if (connection.account != null) {
                 IconButton(onClick = { actions.refresh(service) }, enabled = !connection.busy) { Icon(Icons.Default.Sync, "Actualizar ${service.label}") }
                 TextButton(onClick = { logout = true }, enabled = !connection.busy) { Text("Desconectar") }
@@ -206,7 +207,7 @@ private fun AnimeConnectionCard(service: AnimeService, connection: AnimeConnecti
         }
         if (connection.account == null) {
             OutlinedButton(onClick = { actions.connect(service) }, enabled = !connection.busy,
-                shape = RoundedCornerShape(20.dp), modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth().heightIn(min = 64.dp).testTag("connect:${service.name}")) {
+                shape = RoundedCornerShape(14.dp), modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth().heightIn(min = 52.dp).testTag("connect:${service.name}")) {
                 Text("Conectar ${service.label}")
             }
         } else {

@@ -36,6 +36,27 @@ class AnimeScreenTest {
         compose.onNodeWithText("1/12 vistos").performScrollTo().assertIsDisplayed()
     }
 
+    @Test fun animeFilterSeparatesCurrentSeasonFromOlderFollowedAnimeAndDefaultsToAll() {
+        val older = anime.copy(id = "456", title = "Anime de otra temporada", animeSeasonLabel = "Primavera 2025")
+        val current = anime.copy(id = "789", title = "Anime de temporada", animeSeasonLabel = "Otoño 2026")
+        compose.setContent { AetherioTheme {
+            AnimeScreen(AppState(watchingAnime = listOf(older, current),
+                animeSeason = AnimeSeasonState(AnimeSeason(2026, "FALL"),
+                    entries = listOf(SeasonalAnime(current, AnimeWeekday.MONDAY, 3, 1793973600)), loaded = true)),
+                rememberLazyListState(), {}, {}, {})
+        } }
+        compose.onNodeWithText("Anime de temporada").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Anime de otra temporada").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Todo").performClick()
+        compose.onNodeWithTag("animeFilter:OTHER_SEASONS").performClick()
+        compose.onNodeWithText("Anime de otra temporada").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Anime de temporada").assertDoesNotExist()
+        compose.onNodeWithText("Otras temporadas").performClick()
+        compose.onNodeWithTag("animeFilter:CURRENT_SEASON").performClick()
+        compose.onNodeWithText("Anime de temporada").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Anime de otra temporada").assertDoesNotExist()
+    }
+
     @Test fun weekdayFilterChangesTheActualSeasonResultsAndUnknownSchedulesHaveTheirOwnFilter() {
         val monday = SeasonalAnime(anime.copy(id = "1", title = "Anime lunes"), AnimeWeekday.MONDAY, 3, 1790000000)
         val friday = SeasonalAnime(anime.copy(id = "2", title = "Anime viernes"), AnimeWeekday.FRIDAY, 6, 1793973600)
@@ -107,7 +128,7 @@ class AnimeScreenTest {
             AetherioApp(state.value, UpdateState(),
                 onSelectMedia = { state.value = state.value.copy(selectedItem = it, detail = MediaDetail(it)) },
                 onToggleSaved = {}, onSearch = {}, onRetryHome = {}, onRetryDetail = {}, onSelectSeason = {},
-                onRenameProfile = {}, onOpenVideo = { _, _ -> }, onAddAddon = {}, onRemoveAddon = {},
+                onRenameProfile = {}, onOpenVideo = { _, _, _ -> }, onAddAddon = {}, onRemoveAddon = {},
                 onDesktopSourceToggle = { _, _ -> }, onRequestSources = { _, _, _ -> }, onDismissSources = {},
                 onPlaySource = { _, _ -> }, onUpdateAction = {}, onAutomaticUpdatesChange = {})
         }

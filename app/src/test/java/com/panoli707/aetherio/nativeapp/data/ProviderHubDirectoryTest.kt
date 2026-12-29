@@ -24,13 +24,15 @@ class ProviderHubDirectoryTest {
 
     @Test fun unknownProvidersAreDiscoveredAndRelativePathsUseTheSameApiAsPc() {
         val providers = ProviderHubDirectory.parse(directory(entry("just-added"), entry("aggregate", "/api/penguplay/manifest.json", hidden = true),
-            entry("sports", types = "sport"), entry("disabled").put("enabledByDefault", false)))
+            entry("sports", types = "sport"), entry("disabled").put("enabledByDefault", false).put("streamAttempts", 1)))
         assertEquals(4, providers.size)
         assertTrue(providers[0].config!!.hubManaged)
+        assertEquals(2, providers[0].attempts)
         assertEquals("https://trkll.aetherio.workers.dev/api/penguplay/manifest.json", providers[1].config!!.manifestUrl)
         assertTrue(providers[1].config!!.payloadAttribution)
         assertNull(providers[2].config)
         assertFalse(providers[3].enabled)
+        assertEquals(1, providers[3].attempts)
         assertEquals("https://logos.example/just-added.png", providers[0].config!!.logoUrl)
     }
 

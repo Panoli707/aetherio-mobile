@@ -18,7 +18,7 @@ data class HubProvider(
     val enabled: Boolean,
     val hidden: Boolean,
     val timeoutMs: Long = 55_000,
-    val attempts: Int = 1,
+    val attempts: Int = 2,
     val filterMode: String? = null,
     val filterPrefixes: List<String> = emptyList()
 )
@@ -90,7 +90,7 @@ internal object ProviderHubDirectory {
                 number.toLong()
             }
             HubProvider(id, name, logo, config, flag("enabledByDefault", true), hidden,
-                bounded("streamTimeoutMs", 55_000, 1_000L..60_000L), bounded("streamAttempts", 1, 1L..2L).toInt(), mode, filterPrefixes)
+                bounded("streamTimeoutMs", 55_000, 1_000L..60_000L), bounded("streamAttempts", 2, 1L..2L).toInt(), mode, filterPrefixes)
         }
     }
 

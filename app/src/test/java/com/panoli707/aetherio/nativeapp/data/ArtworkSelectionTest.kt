@@ -4,11 +4,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ArtworkSelectionTest {
-    @Test fun selectedImageAndExplicitTextSurviveSerialization() {
+    @Test fun selectedImageTextAndHiddenTitleSurviveSerialization() {
         for (selection in listOf(ArtworkSelection("https://image.tmdb.org/t/p/w1280/cover.jpg", .66f),
-            ArtworkSelection("https://image.tmdb.org/t/p/original/logo.png", 3f), ArtworkSelection(""))) {
+            ArtworkSelection("https://image.tmdb.org/t/p/original/logo.png", 3f), ArtworkSelection(""),
+            ArtworkSelection("", hideTitle = true))) {
             assertEquals(selection, ArtworkSelection.decode(selection.encode()))
         }
+        assertEquals(ArtworkSelection(""), ArtworkSelection.decode("""{"url":"","ratio":0.6666667}"""))
         assertNull(ArtworkSelection.decode(null))
         assertNull(ArtworkSelection.decode("broken"))
         assertNull(ArtworkSelection.decode("""{"url":"javascript:alert(1)","ratio":0.66}"""))

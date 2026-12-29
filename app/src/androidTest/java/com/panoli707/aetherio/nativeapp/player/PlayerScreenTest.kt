@@ -18,6 +18,10 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.TrackGroup
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -226,6 +230,33 @@ class PlayerScreenTest {
             assertEquals(listOf("audio:es", "text:en", "text:none"), tracks)
             assertEquals(listOf(1.5f), speeds)
         }
+    }
+
+    @Test fun audioMenuUpdatesAfterLoadingAndShowsLanguagesAndCodecCompatibility() {
+        val state = mutableStateOf(playback.copy(buffering = true))
+        render(state)
+        compose.onNodeWithContentDescription("Audio").performClick()
+        compose.onNodeWithText("Buscando pistas de audio…").assertIsDisplayed().assertIsNotEnabled()
+
+        fun audio(language: String, support: Int, selected: Boolean, number: Int): PlayerTrackOption {
+            val format = Format.Builder().setSampleMimeType("audio/mp4a-latm").setLanguage(language)
+                .setLabel("www.proveedor.example").build()
+            val group = Tracks.Group(TrackGroup(format), false, intArrayOf(support), booleanArrayOf(selected))
+            return group.audioTrackOption(0, "audio:$number", number)
+        }
+
+        compose.runOnIdle {
+            state.value = playback.copy(audioTracks = listOf(
+                audio("spa", C.FORMAT_EXCEEDS_CAPABILITIES, true, 1),
+                audio("eng", C.FORMAT_HANDLED, false, 2),
+                audio("und", C.FORMAT_UNSUPPORTED_SUBTYPE, false, 3)
+            ))
+        }
+        compose.onNodeWithText("www.proveedor.example").assertDoesNotExist()
+        compose.onNodeWithText("Español").assertIsDisplayed().assertIsSelected().assertIsEnabled()
+        compose.onNodeWithText("Pista 3 (no compatible)").assertIsDisplayed().assertIsNotEnabled()
+        compose.onNodeWithText("Inglés").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(listOf("audio:2"), tracks) }
     }
 
     @Test fun aspectModeAndLockSurviveSavedStateRestoration() {

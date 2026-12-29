@@ -24,6 +24,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** Mobile counterpart of desktop CardArtworkPicker: current, provider alternatives and reset. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun MediaArtworkPicker(item: MediaItem, logos: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -31,7 +32,7 @@ internal fun MediaArtworkPicker(item: MediaItem, logos: Boolean, onDismiss: () -
     var kind by remember(item.key, logos) { mutableStateOf(if (logos) ArtworkSelectionKind.LOGO else ArtworkSelectionKind.PORTRAIT) }
     var options by remember(item.key, kind) { mutableStateOf<List<ArtworkOption>>(emptyList()) }
     var current by remember(item.key, kind) { mutableStateOf<String?>(null) }
-    var manual by remember(item.key, kind) { mutableStateOf(false) }
+    var selection by remember(item.key, kind) { mutableStateOf<ArtworkSelection?>(null) }
     var loading by remember(item.key, kind) { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var error by remember(item.key, kind) { mutableStateOf<String?>(null) }
@@ -42,7 +43,7 @@ internal fun MediaArtworkPicker(item: MediaItem, logos: Boolean, onDismiss: () -
         error = null
         try {
             val selected = provider.selection(item, kind)
-            manual = selected != null
+            selection = selected
             current = selected?.url ?: if (logos) provider.logo(item) else provider.resolve(item, kind == ArtworkSelectionKind.PORTRAIT).cover
             val initial = current?.takeIf(String::isNotEmpty)?.let { ArtworkOption(it, "Actual") }
             options = listOfNotNull(initial)
@@ -51,12 +52,12 @@ internal fun MediaArtworkPicker(item: MediaItem, logos: Boolean, onDismiss: () -
         catch (_: Exception) { error = "No se pudieron cargar las alternativas. Puedes reintentar sin perder tu selección." }
         finally { loading = false }
     }
-    fun choose(url: String?) {
+    fun choose(url: String?, hideTitle: Boolean = false) {
         scope.launch {
             busy = true
             error = null
             try {
-                provider.select(item, kind, url)
+                provider.select(item, kind, url, hideTitle)
                 onDismiss()
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { error = e.message ?: "No se pudo guardar la selección" }
@@ -77,11 +78,16 @@ internal fun MediaArtworkPicker(item: MediaItem, logos: Boolean, onDismiss: () -
                 }
                 if (loading || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 error?.let { TimedErrorText(it) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { choose(null) }, enabled = !busy && !loading,
-                        modifier = Modifier.testTag("artworkReset")) { Text(if (manual) "Restablecer predeterminado" else "Predeterminado ✓") }
-                    if (logos) TextButton(onClick = { choose("") }, enabled = !busy && !loading,
-                        modifier = Modifier.testTag("artworkUseText")) { Text(if (current == "") "Usar texto ✓" else "Usar texto") }
+                        modifier = Modifier.testTag("artworkReset")) { Text(if (selection != null) "Restablecer predeterminado" else "Predeterminado ✓") }
+                    if (logos) {
+                        val hidden = selection?.hideTitle == true
+                        TextButton(onClick = { choose("") }, enabled = !busy && !loading,
+                            modifier = Modifier.testTag("artworkUseText")) { Text(if (current == "" && !hidden) "Usar texto ✓" else "Usar texto") }
+                        TextButton(onClick = { choose("", hideTitle = true) }, enabled = !busy && !loading,
+                            modifier = Modifier.testTag("artworkHideLogo")) { Text(if (hidden) "Quitar logo ✓" else "Quitar logo") }
+                    }
                 }
                 LazyVerticalGrid(columns = GridCells.Adaptive(if (kind == ArtworkSelectionKind.PORTRAIT) 120.dp else 150.dp),
                     modifier = Modifier.weight(1f).fillMaxWidth().testTag("artworkOptions"),

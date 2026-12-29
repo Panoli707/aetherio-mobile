@@ -46,10 +46,12 @@ internal fun CatalogNavigationRow(title: String, tag: String, entries: List<Pair
                 val brand = if (isPlatform) platformBrand(id.removePrefix("platform:")) else null
                 val platformId = id.removePrefix("platform:")
                 Column(Modifier.width(if (isPlatform) 208.dp else 150.dp).height(if (isPlatform) 136.dp else 84.dp)
-                    .clip(RoundedCornerShape(18.dp)).background(if (isPlatform) platformCardBrush(platformId) else Brush.linearGradient(listOf(Panel, Panel)))
-                    .border(1.dp, brand?.accent?.copy(alpha = .42f) ?: Outline, RoundedCornerShape(16.dp)).testTag("catalogLink:$id")
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(if (isPlatform) platformCardBrush(platformId) else Brush.linearGradient(listOf(Panel, Panel)))
+                    .border(1.dp, brand?.accent?.copy(alpha = .58f) ?: Outline, RoundedCornerShape(20.dp))
+                    .testTag("catalogLink:$id")
                     .clickable(onClickLabel = "Explorar $name") { onOpen(id) }
-                    .padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.Center,
+                    .padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     if (isPlatform) PlatformLogo(platformId, Modifier.fillMaxWidth().height(74.dp))
                     else Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, color = Cream)
@@ -226,7 +228,7 @@ private fun platformBrand(id: String) = when (id) {
 private fun PlatformLogo(id: String, modifier: Modifier = Modifier) {
     val brand = platformBrand(id)
     if (id == "netflix") {
-        Text("NETFLIX", modifier = modifier, color = brand.accent, fontSize = 34.sp,
+        Text("NETFLIX", modifier = modifier.wrapContentSize(Alignment.Center), color = brand.accent, fontSize = 34.sp,
             fontWeight = FontWeight.Black, letterSpacing = 3.sp, maxLines = 1,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     } else if (id == "crunchyroll") {
@@ -236,13 +238,13 @@ private fun PlatformLogo(id: String, modifier: Modifier = Modifier) {
             Text("Crunchyroll", color = Cream, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     } else if (id == "mubi") {
-        Text("MUBI", modifier = modifier, color = Cream, fontSize = 34.sp, fontWeight = FontWeight.Black,
+        Text("MUBI", modifier = modifier.wrapContentSize(Alignment.Center), color = Cream, fontSize = 34.sp, fontWeight = FontWeight.Black,
             letterSpacing = 7.sp, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     } else if (brand.logo != null) {
         val tint = if (id == "prime-video") Color(0xFF061C2B) else Cream
         val colorFilter = ColorFilter.tint(tint)
         Image(painterResource(brand.logo), contentDescription = null, contentScale = ContentScale.Fit,
-            colorFilter = colorFilter, modifier = modifier)
+            colorFilter = colorFilter, modifier = modifier.wrapContentSize(Alignment.Center))
     } else {
         Text(DesktopHomeCatalog.platforms.firstOrNull { it.id == id }?.name.orEmpty(),
             color = Cream, style = MaterialTheme.typography.titleMedium, maxLines = 1,

@@ -57,9 +57,15 @@ private fun HeroArtworkContent(item: MediaItem, portrait: Boolean, viewportHeigh
     var loadedRatio by rememberSaveable(key) { mutableStateOf<Float?>(null) }
     var loading by remember(key, provider) { mutableStateOf(true) }
     var genericLogo by remember(key, provider) { mutableStateOf<String?>(null) }
+    var showTitle by remember(key, provider) { mutableStateOf(false) }
     var attempt by remember(key) { mutableIntStateOf(0) }
     val density = LocalDensity.current
     val inspection = LocalInspectionMode.current
+    LaunchedEffect(key, provider) {
+        showTitle = try { provider.selection(item, ArtworkSelectionKind.LOGO)?.hideTitle != true }
+        catch (error: CancellationException) { throw error }
+        catch (_: Exception) { true }
+    }
     BoxWithConstraints(modifier.fillMaxWidth().background(Ink).testTag("heroArtwork")) {
         val widthPx = with(density) { maxWidth.roundToPx().coerceAtLeast(1) }
         LaunchedEffect(key, provider, widthPx, imageLoader, attempt) {
@@ -106,8 +112,8 @@ private fun HeroArtworkContent(item: MediaItem, portrait: Boolean, viewportHeigh
             }
         }
         // Resolve logos independently of cover OCR. Incomplete cover analysis must not prevent retrieval.
-        LaunchedEffect(key, provider, choice != null, choice?.logo) {
-            if (choice != null && choice?.logo == null) genericLogo = try { provider.logo(item) }
+        LaunchedEffect(key, provider, choice != null, choice?.logo, showTitle) {
+            if (showTitle && choice != null && choice?.logo == null) genericLogo = try { provider.logo(item) }
                 catch (e: CancellationException) { throw e } catch (_: Exception) { null }
         }
         val ratio = loadedRatio ?: choice?.ratio ?: if (portrait) 2f / 3f else 16f / 9f
@@ -118,7 +124,7 @@ private fun HeroArtworkContent(item: MediaItem, portrait: Boolean, viewportHeigh
             ?: item.copy(logoUrl = null, logoAlternatives = emptyList())
         // The cover owns the only title slot, including unknown/printed art and text fallback.
         // OCR may improve the image, but must never add a row below it or move the title.
-        IntegratedDetailHero(titleItem, imageHeight, showTitle = true,
+        IntegratedDetailHero(titleItem, imageHeight, showTitle = showTitle,
             imageLoader = imageLoader, compact = !fullImage, canonicalLogo = true) {
             bitmap?.let { ready -> Image(painter = BitmapPainter(ready, filterQuality = FilterQuality.High),
                 contentDescription = item.title, contentScale = if (fullImage) ContentScale.Fit else ContentScale.Crop,

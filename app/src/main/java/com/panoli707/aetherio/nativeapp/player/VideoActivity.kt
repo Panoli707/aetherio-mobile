@@ -115,7 +115,7 @@ class VideoActivity : ComponentActivity() {
         override fun onEvents(active: Player, events: Player.Events) {
             if (active !== player) return
             refreshState()
-            refreshTracks(active)
+            if (events.contains(Player.EVENT_TRACKS_CHANGED)) refreshTracks(active)
         }
         override fun onIsPlayingChanged(playing: Boolean) {
             if (playing) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -510,21 +510,34 @@ class VideoActivity : ComponentActivity() {
         val audio = mutableListOf<PlayerTrackOption>()
         val subtitles = mutableListOf<PlayerTrackOption>()
         active.currentTracks.groups.forEachIndexed { groupIndex, group ->
-            if (group.type !in listOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_TEXT)) return@forEachIndexed
+            val isAudio = group.type == C.TRACK_TYPE_AUDIO
+            if (!isAudio && group.type != C.TRACK_TYPE_TEXT) return@forEachIndexed
             for (index in 0 until group.length) {
-                if (!group.isTrackSupported(index)) continue
-                val format = group.getTrackFormat(index)
+                if (!isAudio && !group.isTrackSupported(index)) continue
                 val id = "${group.type}:$groupIndex:$index"
-                trackOptions[id] = group.mediaTrackGroup to index
+                if (isAudio) {
+                    val option = group.audioTrackOption(index, id, audio.size + 1)
+                    if (option.enabled) trackOptions[id] = group.mediaTrackGroup to index
+                    audio.add(option)
+                    continue
+                }
+                val format = group.getTrackFormat(index)
                 val language = format.language?.takeUnless { it == "und" }?.let {
                     Locale.forLanguageTag(it).getDisplayLanguage(Locale("es")).takeIf(String::isNotBlank)
                 }
                 val label = cleanLabel(format.label) ?: language ?: "Pista ${index + 1}"
-                val option = PlayerTrackOption(id, label, group.isTrackSelected(index))
-                if (group.type == C.TRACK_TYPE_AUDIO) audio.add(option) else subtitles.add(option)
+                trackOptions[id] = group.mediaTrackGroup to index
+                subtitles.add(PlayerTrackOption(id, label, group.isTrackSelected(index)))
             }
         }
-        screen = screen.copy(audioTracks = audio, subtitleTracks = subtitles)
+        val repeatedLabels = audio.groupingBy { it.label }.eachCount()
+        screen = screen.copy(
+            audioTracks = audio.mapIndexed { index, option ->
+                if (repeatedLabels.getValue(option.label) > 1) option.copy(label = "${option.label} · Pista ${index + 1}")
+                else option
+            },
+            subtitleTracks = subtitles
+        )
     }
 
     private fun selectTrack(id: String) {
@@ -576,7 +589,7 @@ class VideoActivity : ComponentActivity() {
         active?.release()
         trackOptions.clear()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        screen = screen.copy(playing = false, buffering = false)
+        screen = screen.copy(playing = false, buffering = false, audioTracks = emptyList(), subtitleTracks = emptyList())
     }
 
     private fun cleanLabel(value: String?): String? = value?.trim()?.takeIf {

@@ -1,6 +1,6 @@
 package com.panoli707.aetherio.nativeapp.player
 
-data class PlayerTrackOption(val id: String, val label: String, val selected: Boolean)
+data class PlayerTrackOption(val id: String, val label: String, val selected: Boolean, val enabled: Boolean = true)
 
 data class VideoUiState(
     val title: String = "Reproductor",

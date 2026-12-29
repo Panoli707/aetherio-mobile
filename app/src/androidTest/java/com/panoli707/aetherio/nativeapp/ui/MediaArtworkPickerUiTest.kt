@@ -17,10 +17,13 @@ class MediaArtworkPickerUiTest {
     private class Provider : ArtworkProvider {
         var chosen: String? = "not selected"
         var chosenKind: ArtworkSelectionKind? = null
+        var saved: ArtworkSelection? = null
         override suspend fun resolve(item: MediaItem) = CanonicalArtwork(item.title, null)
         override suspend fun options(item: MediaItem, kind: ArtworkSelectionKind) = listOf(ArtworkOption("https://fixture/cover.jpg", "Alternativa"))
-        override suspend fun select(item: MediaItem, kind: ArtworkSelectionKind, url: String?) {
+        override suspend fun selection(item: MediaItem, kind: ArtworkSelectionKind) = saved
+        override suspend fun select(item: MediaItem, kind: ArtworkSelectionKind, url: String?, hideTitle: Boolean) {
             chosen = url; chosenKind = kind
+            saved = url?.let { ArtworkSelection(it, hideTitle = hideTitle) }
         }
     }
 
@@ -29,7 +32,8 @@ class MediaArtworkPickerUiTest {
         compose.setContent { AetherioTheme { CompositionLocalProvider(LocalArtworkProvider provides provider) {
             DetailScreen(AppState(), item, rememberLazyListState(), {}, {}, {}, {}, {}, { _, _, _ -> })
         } } }
-        compose.onNodeWithTag("detailArtworkMenu").performScrollTo().performClick()
+        compose.onNodeWithTag("detailScroll").performScrollToNode(hasTestTag("detailArtworkMenu"))
+        compose.onNodeWithTag("detailArtworkMenu").performClick()
         compose.onNodeWithText("Elegir logo del medio").performClick()
         compose.onNodeWithTag("mediaArtworkPicker").assertExists()
         compose.onNodeWithText("Logo del medio").assertExists()
@@ -45,8 +49,23 @@ class MediaArtworkPickerUiTest {
         compose.onNodeWithTag("artworkUseText").performClick()
         compose.waitForIdle()
         assertEquals("", provider.chosen)
+        assertFalse(provider.saved!!.hideTitle)
         assertEquals(ArtworkSelectionKind.LOGO, provider.chosenKind)
         assertTrue(closed)
+    }
+
+    @Test fun onlyBackgroundIsSavedAndStillSelectedOnReopening() {
+        val provider = Provider()
+        val open = mutableStateOf(true)
+        compose.setContent { AetherioTheme { CompositionLocalProvider(LocalArtworkProvider provides provider) {
+            if (open.value) MediaArtworkPicker(item, logos = true) { open.value = false }
+        } } }
+        compose.onNodeWithTag("artworkHideLogo").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("mediaArtworkPicker").assertDoesNotExist()
+        assertEquals(ArtworkSelection("", hideTitle = true), provider.saved)
+        compose.runOnIdle { open.value = true }
+        compose.onNodeWithText("Quitar logo ✓").assertIsDisplayed()
+        compose.onNodeWithText("Usar texto ✓").assertDoesNotExist()
     }
 
     @Test fun resetRestoresProviderDefaultInsteadOfUsingText() {

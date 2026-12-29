@@ -265,4 +265,19 @@ class SourceRepositoryTest {
             assertEquals(1, fixture.server.requestCount)
         }
     }
+
+    @Test fun aTemporaryProviderFailureRecoversWithinTheSameLookupWithoutRetryingHostErrors() = runBlocking {
+        TlsFixture(attempts = 2).use { fixture ->
+            val query = SourceQuery(movie)
+            val addon = config(fixture)
+            fixture.server.enqueue(MockResponse().setResponseCode(504))
+            fixture.server.enqueue(MockResponse().setBody("""{"streams":[{"url":"https://video.example/recovered.mp4"}]}"""))
+            assertEquals("https://video.example/recovered.mp4", fixture.repository.sources(addon, query).sources.single().url)
+            assertEquals(2, fixture.server.requestCount)
+
+            fixture.server.enqueue(MockResponse().setResponseCode(530))
+            rejects { fixture.repository.sources(addon, query) }
+            assertEquals(3, fixture.server.requestCount)
+        }
+    }
 }

@@ -110,6 +110,23 @@ class HeroArtworkTest {
         compose.onNodeWithText(item.title).assertIsDisplayed()
     }
 
+    @Test fun hiddenLogoKeepsTheBackgroundWithoutRenderingTheTitleFallback() {
+        val background = fixture(1200, 1800)
+        val item = MediaItem("90000999", MediaType.SERIES, "Hidden title", isAnime = true)
+        val provider = object : ArtworkProvider {
+            override suspend fun resolve(item: MediaItem) = CanonicalArtwork(item.title, background)
+            override suspend fun selection(item: MediaItem, kind: ArtworkSelectionKind) =
+                ArtworkSelection("", hideTitle = true).takeIf { kind == ArtworkSelectionKind.LOGO }
+        }
+        compose.setContent { AetherioTheme { CompositionLocalProvider(LocalArtworkProvider provides provider) {
+            Box(Modifier.width(360.dp)) { HeroArtwork(item, true, 800.dp) }
+        } } }
+        waitForImage()
+        assertArtworkFillsFrame()
+        compose.onNodeWithTag("detailTitleText").assertDoesNotExist()
+        compose.onNodeWithContentDescription(item.title).assertIsDisplayed()
+    }
+
     @Test fun textlessPortraitKeepsItsTitleAndCanonicalPixelsWhenMetadataChanges() {
         val poster = fixture(1200, 1800)
         val item = mutableStateOf(MediaItem("1396", MediaType.SERIES, "Series title", posterUrl = poster,

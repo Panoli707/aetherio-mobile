@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.test.platform.app.InstrumentationRegistry
@@ -76,17 +77,23 @@ class ProviderHubUiTest {
         compose.onNodeWithText("Beta uno").assertExists()
         compose.onNodeWithText("Alpha uno").assertDoesNotExist()
 
-        compose.onNodeWithContentDescription("Todas las fuentes, 3").performClick()
-        compose.onNodeWithText("Alpha uno").assertExists()
-        compose.onNodeWithTag("sourceResults").performScrollToNode(hasText("Beta uno"))
-        compose.onNodeWithText("Beta uno").assertExists()
+        compose.onNodeWithContentDescription("Todas las fuentes, 3").performClick().assertIsSelected()
+        val results = compose.onNodeWithTag("sourceResults")
+        results.performScrollToNode(hasText("Alpha uno"))
+        compose.onNodeWithText("Alpha uno").assertIsDisplayed()
+        results.performScrollToNode(hasText("Beta uno"))
+        compose.onNodeWithText("Beta uno").assertIsDisplayed()
     }
 
-    @Test fun refreshIsTopRightAndStaysAvailableAfterScrollingWithoutFormatControls() {
+    @Test fun scrollingAndTouchingListMarginsKeepsSheetOpenAndHeaderActionsAvailable() {
         var refreshes = 0
+        val dismissed = mutableStateOf(false)
         val sources = (1..20).map { StreamSource("$it", "fixture", "Fixture", "Fuente $it", "", "https://cdn.example/$it.mp4") }
         compose.setContent { AetherioTheme {
-            SourceSheet(AppState(addonsLoading = false, sources = sources), query, {}, { _, _ -> }, {}, { refreshes++ })
+            if (!dismissed.value) {
+                SourceSheet(AppState(addonsLoading = false, sources = sources), query, { dismissed.value = true },
+                    { _, _ -> }, {}, { refreshes++ })
+            }
         } }
         compose.onNodeWithTag("sourceGlassPanel").assertExists()
         compose.onNodeWithText("Formato de reproducción").assertDoesNotExist()
@@ -95,10 +102,19 @@ class ProviderHubUiTest {
         val before = refresh.fetchSemanticsNode().boundsInRoot
         val panel = compose.onNodeWithTag("sourceGlassPanel").fetchSemanticsNode().boundsInRoot
         assertTrue(before.center.x > panel.center.x)
-        compose.onNodeWithTag("sourceResults").performScrollToNode(hasText("Fuente 20"))
+        val results = compose.onNodeWithTag("sourceResults")
+        results.performTouchInput {
+            swipeDown()
+            click(Offset(2f, center.y))
+            swipeUp()
+        }
+        results.performScrollToNode(hasText("Fuente 20"))
         refresh.assertIsDisplayed().performClick()
         assertEquals(before, refresh.fetchSemanticsNode().boundsInRoot)
-        compose.runOnIdle { assertEquals(1, refreshes) }
+        compose.runOnIdle { assertEquals(1, refreshes); assertFalse(dismissed.value) }
+        compose.onNodeWithContentDescription("Volver").performClick()
+        compose.onNodeWithTag("sourceGlassPanel").assertDoesNotExist()
+        compose.runOnIdle { assertTrue(dismissed.value) }
     }
 
     @Test fun loadingDisablesDuplicateRefreshAndErrorAndEmptyStatesCanRefreshAgain() {
@@ -130,7 +146,7 @@ class ProviderHubUiTest {
         compose.runOnIdle { assertEquals(source to VideoFormat.HLS, chosen) }
     }
 
-    @Test fun partialProviderFailuresStayVisibleWithoutInterruptingPlayableResultsOrFilters() {
+    @Test fun partialProviderFailuresDoNotInterruptPlayableResultsOrFilters() {
         val source = StreamSource("available", "fixture", "Fixture", "Fuente disponible", "", "https://cdn.example/video.mp4")
         val message = "Provider Hub o un proveedor opcional no respondió."
         val state = mutableStateOf(AppState(addonsLoading = false, sourcesLoading = true, sourceError = message))
@@ -139,12 +155,12 @@ class ProviderHubUiTest {
         } }
         compose.onNodeWithText(message).assertDoesNotExist()
         compose.runOnIdle { state.value = state.value.copy(sourcesLoading = false, sources = listOf(source)) }
-        compose.onNodeWithText(message).assertIsDisplayed()
+        compose.onNodeWithText(message).assertDoesNotExist()
         compose.onNodeWithContentDescription("Fixture, 1 fuente").performClick()
-        compose.onNodeWithText(message).assertIsDisplayed()
+        compose.onNodeWithText(message).assertDoesNotExist()
         compose.onNodeWithTag("source:fixture:available").performScrollTo().assertIsDisplayed().assertIsEnabled()
         compose.runOnIdle { state.value = state.value.copy(sources = emptyList()) }
-        compose.onNodeWithTag("sourceFailure").assertIsDisplayed()
+        compose.onNodeWithText("Sin resultados").assertIsDisplayed()
         compose.onNodeWithText(message).assertIsDisplayed()
         compose.onNodeWithContentDescription("Actualizar fuentes").assertIsEnabled()
     }
@@ -174,7 +190,7 @@ class ProviderHubUiTest {
         } }
         compose.onNodeWithText("Presentado por AnimeAV1", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithContentDescription("Todas las fuentes, 2").assertIsDisplayed()
-        compose.onNodeWithTag("sourceFailure").assertExists()
+        compose.onNodeWithText("Proveedor opcional no respondió").assertDoesNotExist()
         if (InstrumentationRegistry.getArguments().getString("capturePlayer") == "true") {
             compose.waitForIdle()
             val instrumentation = InstrumentationRegistry.getInstrumentation()

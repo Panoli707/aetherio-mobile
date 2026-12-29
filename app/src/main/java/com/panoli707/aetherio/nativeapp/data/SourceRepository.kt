@@ -80,7 +80,7 @@ internal class SourceRepository(client: OkHttpClient = DEFAULT, requestTimeoutMs
                         // Parse on OkHttp's worker, with cancellation attached through EOF and parsing.
                         val result: Result<T> = try {
                             response.use {
-                                if (!it.isSuccessful) throw failure(it.code in setOf(408, 502, 503, 504))
+                                if (!it.isSuccessful) throw failure(it.code in setOf(408, 500, 502, 503, 504))
                                 val body = it.body ?: throw failure()
                                 if (body.contentLength() > limit) throw failure()
                                 val source = body.source()

@@ -25,7 +25,7 @@ internal fun interface ArtworkProvider {
     suspend fun logo(item: MediaItem): String? = null
     suspend fun options(item: MediaItem, kind: ArtworkSelectionKind): List<ArtworkOption> = emptyList()
     suspend fun selection(item: MediaItem, kind: ArtworkSelectionKind): ArtworkSelection? = null
-    suspend fun select(item: MediaItem, kind: ArtworkSelectionKind, url: String?) {
+    suspend fun select(item: MediaItem, kind: ArtworkSelectionKind, url: String?, hideTitle: Boolean = false) {
         error("La selección manual no está disponible")
     }
 }
@@ -107,9 +107,12 @@ internal class CanonicalArtworkProvider(context: Context, private val loader: ()
         }
     }
 
-    override suspend fun select(item: MediaItem, kind: ArtworkSelectionKind, url: String?) {
+    override suspend fun select(item: MediaItem, kind: ArtworkSelectionKind, url: String?, hideTitle: Boolean) {
+        require(!hideTitle || (kind == ArtworkSelectionKind.LOGO && url == ""))
         val preferenceKey = ArtworkSelectionIdentity.key(item, kind)
-        val choice = if (url == null) null else if (kind == ArtworkSelectionKind.LOGO && url.isEmpty()) ArtworkSelection("") else {
+        val choice = if (url == null) null else if (kind == ArtworkSelectionKind.LOGO && url.isEmpty()) {
+            ArtworkSelection("", hideTitle = hideTitle)
+        } else {
             // Keep selections within the provider's root-level alternatives, but let users choose any artwork.
             val candidates = options(item, kind)
             require(candidates.any { it.url == url }) { "Esta imagen ya no está disponible para el título" }

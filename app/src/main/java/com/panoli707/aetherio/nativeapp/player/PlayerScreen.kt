@@ -250,14 +250,22 @@ fun PlayerScreen(
                                                 }
                                                 tracks.forEach { track ->
                                                     DropdownMenuItem(text = {
-                                                        Text(track.label, color = if (track.selected) Accent else Color.White,
-                                                            fontWeight = if (track.selected) FontWeight.Bold else FontWeight.Normal)
-                                                    },
-                                                        modifier = Modifier.semantics { selected = track.selected },
-                                                        onClick = { onTrack(track.id); menu = null; interaction++ })
-                                                }
-                                                if (tracks.isEmpty() && kind == "audio") DropdownMenuItem(
-                                                    text = { Text("Sin pistas de audio", color = Color.LightGray) }, onClick = {}, enabled = false)
+                                                         Text(
+                                                             if (track.enabled) track.label else "${track.label} (no compatible)",
+                                                             color = if (track.selected) Accent else if (track.enabled) Color.White else Color.LightGray,
+                                                             fontWeight = if (track.selected) FontWeight.Bold else FontWeight.Normal)
+                                                     },
+                                                     modifier = Modifier.semantics { selected = track.selected },
+                                                     enabled = track.enabled,
+                                                     onClick = { onTrack(track.id); menu = null; interaction++ })
+                                                 }
+                                                 if (tracks.isEmpty() && kind == "audio") DropdownMenuItem(
+                                                     text = {
+                                                         Text(
+                                                             if (state.buffering) "Buscando pistas de audio…" else "Sin pistas de audio",
+                                                             color = Color.LightGray
+                                                         )
+                                                     }, onClick = {}, enabled = false)
                                             }
                                         }
                                     }

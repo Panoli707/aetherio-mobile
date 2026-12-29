@@ -727,7 +727,6 @@ class AetherioViewModel(application: Application) : AndroidViewModel(application
                 val resolved = query.copy(item = media)
                 mutableState.update { it.copy(sourceQuery = resolved) }
                 var failures = 0
-                var unsupported = 0
                 // All IMDb addons must receive the same converted episode. Share the conversion,
                 // otherwise parallel provider requests can repeat metadata work and disagree.
                 val standardQuery = async {
@@ -743,7 +742,6 @@ class AetherioViewModel(application: Application) : AndroidViewModel(application
                     try {
                         val result = request()
                         ensureActive()
-                        unsupported += result.unsupportedCount
                         mutableState.update { current ->
                             if (current.sourceQuery?.key != resolved.key) current else current.copy(
                                 sources = SourceMetadata.merge(current.sources, hubDirectory.state.value.decorate(result.sources)))
@@ -761,7 +759,7 @@ class AetherioViewModel(application: Application) : AndroidViewModel(application
                     val queried = mutableSetOf<String>()
                     fun queryManaged(directory: HubDirectoryResult) {
                         directory.providers.filter { provider ->
-                            hasImdb && provider.enabled && provider.config?.types?.contains(item.type) == true &&
+                             provider.enabled && provider.config?.types?.contains(item.type) == true &&
                                 addons.none { !ProviderHub.isHub(it) && it.manifestId == provider.id } &&
                                 desktop.none { it.manifestUrl == provider.config.manifestUrl }
                         }.forEach { provider ->
@@ -775,21 +773,26 @@ class AetherioViewModel(application: Application) : AndroidViewModel(application
                     // Start integrated/custom/cached providers immediately, not after two directory
                     // round-trips. Freshly published providers join this same query as metadata arrives.
                     lookups.forEach { (desktopId, request) -> launch { lookup(desktopId, request) } }
-                    queryManaged(hubDirectory.state.value)
-                    launch {
-                        val directory = refreshHubDirectory()
-                        if (directory.stale) failures++
-                        queryManaged(directory)
+                     if (hasImdb) {
+                         queryManaged(hubDirectory.state.value)
+                         if (hubDirectory.state.value.stale) {
+                             // The directory publishes its providers before optional branding finishes.
+                             val updates = launch { hubDirectory.state.collect { queryManaged(it) } }
+                             try {
+                                 queryManaged(refreshHubDirectory())
+                             } finally {
+                                 updates.cancel()
+                             }
+                         }
                     }
                 }
                 ensureActive()
                 mutableState.update { current ->
                     if (current.sourceQuery?.key != resolved.key) current else current.copy(
                         sourcesLoading = false,
-                        sourceError = buildList {
-                            if (failures > 0) add("$failures consultas de proveedores fallaron. Puedes reintentar; las fuentes recibidas siguen disponibles.")
-                            if (unsupported > 0) add("$unsupported resultados no son compatibles (URL, DRM o datos inválidos) y no se enviarán al reproductor.")
-                        }.joinToString(" ").takeIf { it.isNotEmpty() }
+                         sourceError = if (current.sources.isEmpty() && failures > 0)
+                             "No se encontraron fuentes disponibles. Usa el botón de actualizar para volver a intentarlo."
+                         else null
                     )
                 }
             } catch (e: CancellationException) { throw e }

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -31,12 +32,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import com.panoli707.aetherio.nativeapp.data.*
 import com.panoli707.aetherio.nativeapp.player.VideoFormat
 import java.net.URI
-import kotlinx.coroutines.launch
 
 @Composable
 internal fun AddonsSettings(state: AppState, onAdd: (String) -> Unit, onRemove: (String) -> Unit,
@@ -150,104 +152,107 @@ internal fun AddonsSettings(state: AppState, onAdd: (String) -> Unit, onRemove: 
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SourceSheet(state: AppState, query: SourceQuery, onDismiss: () -> Unit,
     onPlay: (StreamSource, VideoFormat) -> Unit, onSettings: () -> Unit, onRetry: () -> Unit = {},
     onPreferencesChange: (SourcePreferences) -> Unit = {}, onSkipDownload: () -> Unit = {}) {
     val hasProviders = state.addons.isNotEmpty() || state.enabledDesktopSources.isNotEmpty()
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
     var selectedProvider by rememberSaveable(query.key) { mutableStateOf<String?>(null) }
+    val resultsScroll = rememberLazyListState()
+    fun selectProvider(id: String?) {
+        if (selectedProvider == id) return
+        selectedProvider = id
+        resultsScroll.requestScrollToItem(0)
+    }
     val providers = remember(state.sources) { state.sources.distinctBy { it.providerKey } }
     LaunchedEffect(state.sources, selectedProvider, state.sourcesLoading) {
-        if (!state.sourcesLoading && selectedProvider != null && state.sources.none { it.providerKey == selectedProvider }) selectedProvider = null
+        if (!state.sourcesLoading && selectedProvider != null && state.sources.none { it.providerKey == selectedProvider }) selectProvider(null)
     }
     val visibleSources = remember(state.sources, selectedProvider, state.sourcePreferences) {
         SourcePreferenceRules.order(if (selectedProvider == null) state.sources else
             state.sources.filter { it.providerKey == selectedProvider }, state.sourcePreferences)
     }
-    // Finish the sheet animation before changing the underlying destination.
-    val closeThen: (() -> Unit) -> Unit = { action -> scope.launch { sheet.hide(); if (!sheet.isVisible) action() } }
     val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     // The app behind this dialog is blurred on API 31+; older Android keeps a darker translucent tint.
     // Source glass is deliberately lighter than opaque settings panels. Cards provide text contrast.
     val panelAlpha = if (android.os.Build.VERSION.SDK_INT >= 31) .38f else .72f
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = Color.Transparent,
-        contentColor = Cream, tonalElevation = 0.dp, scrimColor = Color.Black.copy(alpha = .16f),
-        dragHandle = null, shape = shape, sheetMaxWidth = 720.dp) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(
+        dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false
+    )) {
         SourceSystemBars()
-        Column(Modifier.fillMaxWidth().fillMaxHeight(.94f).clip(shape)
-            .background(Brush.verticalGradient(listOf(Panel.copy(alpha = panelAlpha), Ink.copy(alpha = panelAlpha + .12f))))
-            .border(1.dp, Cream.copy(alpha = .16f), shape).testTag("sourceGlassPanel")) {
-            Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp, bottom = 6.dp)
-                .size(width = 32.dp, height = 4.dp).background(Cream.copy(alpha = .35f), CircleShape))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp).testTag("sourceToolbar"),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SourceToolbarAction("Volver", Icons.AutoMirrored.Filled.ArrowBack, { closeThen(onDismiss) })
-                Column(Modifier.weight(1f)) {
-                    Text(if (state.downloadSelection.isNotEmpty()) "Fuente para descargar" else "Seleccionar fuente", style = MaterialTheme.typography.titleLarge)
-                    Text(query.item.title, color = Cream, style = MaterialTheme.typography.titleMedium,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(if (query.season != null && query.episode != null) "Temporada ${query.season} · Episodio ${query.episode}"
-                        else "Fuentes de reproducción", color = Muted, style = MaterialTheme.typography.bodySmall)
-                }
-                SourcePreferenceButton(state.sourcePreferences, state.sources, selectedProvider, onPreferencesChange)
-                SourceToolbarAction("Actualizar fuentes", Icons.Default.Refresh, onRetry,
-                    enabled = !state.sourcesLoading && !state.addonsLoading, loading = state.sourcesLoading)
-            }
-            HorizontalDivider(color = Cream.copy(alpha = .10f))
-            if (state.downloadSelection.isNotEmpty()) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp)) {
-                    Text("${state.downloadSelection.size} pendientes de fuente · Se descargan en Wi-Fi", color = Accent, style = MaterialTheme.typography.labelMedium)
-                    Text("Solo se guardan las pistas incluidas en el vídeo o manifiesto; no los subtítulos externos del addon.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                    state.downloadMessage?.let { TimedMessageText(it, style = MaterialTheme.typography.bodySmall) }
-                    TextButton(onClick = onSkipDownload, enabled = !state.downloadEnqueueing) { Text("Omitir este episodio / título") }
-                }
-            }
-            LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)) {
-                item(key = "provider:all") {
-                    FilterChip(selected = selectedProvider == null, onClick = { selectedProvider = null },
-                        colors = sourceFilterColors(), border = BorderStroke(1.dp, if (selectedProvider == null) Accent else Outline),
-                        label = { Text("Todas ${state.sources.size}") }, modifier = Modifier.semantics {
-                            contentDescription = "Todas las fuentes, ${state.sources.size}"
-                        })
-                }
-                providers.forEach { provider ->
-                    val providerId = provider.providerKey
-                    val providerName = provider.providerName
-                    val count = state.sources.count { it.providerKey == providerId }
-                    item(key = "provider:$providerId") {
-                        FilterChip(selected = selectedProvider == providerId, onClick = { selectedProvider = providerId },
-                            colors = sourceFilterColors(), border = BorderStroke(1.dp, if (selectedProvider == providerId) Accent else Outline),
-                             label = { Text("$providerName $count", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                             leadingIcon = { ProviderIcon(providerName, provider.display.logoUrl, Modifier.size(20.dp)) },
-                            modifier = Modifier.semantics {
-                                contentDescription = "$providerName, $count ${if (count == 1) "fuente" else "fuentes"}"
-                            })
+        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.BottomCenter) {
+            Surface(color = Color.Transparent, contentColor = Cream, modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().fillMaxHeight(.94f)) {
+                Column(Modifier.fillMaxSize().clip(shape)
+                    .background(Brush.verticalGradient(listOf(Panel.copy(alpha = panelAlpha), Ink.copy(alpha = panelAlpha + .12f))))
+                    .border(1.dp, Cream.copy(alpha = .16f), shape).testTag("sourceGlassPanel")) {
+                    Row(Modifier.fillMaxWidth().padding(start = 14.dp, top = 16.dp, end = 14.dp, bottom = 8.dp).testTag("sourceToolbar"),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SourceToolbarAction("Volver", Icons.AutoMirrored.Filled.ArrowBack, onDismiss)
+                        Column(Modifier.weight(1f)) {
+                            Text(if (state.downloadSelection.isNotEmpty()) "Fuente para descargar" else "Seleccionar fuente", style = MaterialTheme.typography.titleLarge)
+                            Text(query.item.title, color = Cream, style = MaterialTheme.typography.titleMedium,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(if (query.season != null && query.episode != null) "Temporada ${query.season} · Episodio ${query.episode}"
+                                else "Fuentes de reproducción", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        SourcePreferenceButton(state.sourcePreferences, state.sources, selectedProvider, onPreferencesChange)
+                        SourceToolbarAction("Actualizar fuentes", Icons.Default.Refresh, onRetry,
+                            enabled = !state.sourcesLoading && !state.addonsLoading, loading = state.sourcesLoading)
                     }
-                }
-            }
-            LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("sourceResults"),
-                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (state.addonsLoading) item(key = "addonsLoading") { LoadingRow("Cargando proveedores…") }
-                else if (!hasProviders) item(key = "configure") {
-                    StatusMessage("Configura tus proveedores", "Añade un manifiesto compatible en Ajustes para buscar fuentes de este título.",
-                        "Ir a Ajustes", { closeThen(onSettings) })
-                }
-                if (state.sourcesLoading) item(key = "loading") { LoadingRow("Buscando fuentes…") }
-                if (!state.sourcesLoading && state.sourceError != null) item(key = "error") {
-                    val message = state.sourceError
-                    TimedErrorText(message, modifier = Modifier.padding(vertical = 12.dp).testTag("sourceFailure")
-                        .semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
-                }
-                if (!state.sourcesLoading && !state.addonsLoading && hasProviders && state.sourceError == null && state.sources.isEmpty()) item(key = "empty") {
-                    StatusMessage("Sin resultados", "No hay fuentes para este título o episodio. Usa el botón de actualizar para volver a intentarlo.")
-                }
-                items(visibleSources, key = { "${it.addonId}:${it.id}" }) { source ->
-                    SourceResultCard(source, state, query, onPlay, onPreferencesChange)
+                    HorizontalDivider(color = Cream.copy(alpha = .10f))
+                    if (state.downloadSelection.isNotEmpty()) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp)) {
+                            Text("${state.downloadSelection.size} pendientes de fuente · Se descargan en Wi-Fi", color = Accent, style = MaterialTheme.typography.labelMedium)
+                            Text("Solo se guardan las pistas incluidas en el vídeo o manifiesto; no los subtítulos externos del addon.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            state.downloadMessage?.let { TimedMessageText(it, style = MaterialTheme.typography.bodySmall) }
+                            TextButton(onClick = onSkipDownload, enabled = !state.downloadEnqueueing) { Text("Omitir este episodio / título") }
+                        }
+                    }
+                    LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)) {
+                        item(key = "provider:all") {
+                            FilterChip(selected = selectedProvider == null, onClick = { selectProvider(null) },
+                                colors = sourceFilterColors(), border = BorderStroke(1.dp, if (selectedProvider == null) Accent else Outline),
+                                label = { Text("Todas ${state.sources.size}") }, modifier = Modifier.semantics {
+                                    contentDescription = "Todas las fuentes, ${state.sources.size}"
+                                })
+                        }
+                        providers.forEach { provider ->
+                            val providerId = provider.providerKey
+                            val providerName = provider.providerName
+                            val count = state.sources.count { it.providerKey == providerId }
+                            item(key = "provider:$providerId") {
+                                FilterChip(selected = selectedProvider == providerId, onClick = { selectProvider(providerId) },
+                                    colors = sourceFilterColors(), border = BorderStroke(1.dp, if (selectedProvider == providerId) Accent else Outline),
+                                     label = { Text("$providerName $count", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                     leadingIcon = { ProviderIcon(providerName, provider.display.logoUrl, Modifier.size(20.dp)) },
+                                    modifier = Modifier.semantics {
+                                        contentDescription = "$providerName, $count ${if (count == 1) "fuente" else "fuentes"}"
+                                    })
+                            }
+                        }
+                    }
+                    LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("sourceResults"),
+                        state = resultsScroll,
+                        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (state.addonsLoading) item(key = "addonsLoading") { LoadingRow("Cargando proveedores…") }
+                        else if (!hasProviders) item(key = "configure") {
+                            StatusMessage("Configura tus proveedores", "Añade un manifiesto compatible en Ajustes para buscar fuentes de este título.",
+                                "Ir a Ajustes", onSettings)
+                        }
+                        if (state.sourcesLoading) item(key = "loading") { LoadingRow("Buscando fuentes…") }
+                        if (!state.sourcesLoading && !state.addonsLoading && state.sources.isEmpty()) {
+                            val message = state.sourceError
+                            if (message != null || hasProviders) item(key = "empty") {
+                                StatusMessage("Sin resultados", message
+                                    ?: "No hay fuentes para este título o episodio. Usa el botón de actualizar para volver a intentarlo.")
+                            }
+                        }
+                        items(visibleSources, key = { "${it.addonId}:${it.id}" }) { source ->
+                            SourceResultCard(source, state, query, onPlay, onPreferencesChange)
+                        }
+                    }
                 }
             }
         }
@@ -262,8 +267,9 @@ private fun sourceFilterColors() = FilterChipDefaults.filterChipColors(container
 private fun SourceSystemBars() {
     val view = LocalView.current
     SideEffect {
-        // Material3 1.3 uses system theme flags for its dialog. Keep white icons over our dark glass.
+        // Keep the background visible behind the glass and the system icons legible.
         (view.parent as? DialogWindowProvider)?.window?.let { window ->
+            window.setDimAmount(.16f)
             WindowCompat.getInsetsController(window, view).apply {
                 isAppearanceLightStatusBars = false
                 isAppearanceLightNavigationBars = false

@@ -4,9 +4,9 @@ import org.json.JSONObject
 
 internal enum class ArtworkSelectionKind { PORTRAIT, BACKDROP, LOGO }
 
-/** Null means provider default; an empty logo explicitly means title text. */
-internal data class ArtworkSelection(val url: String, val ratio: Float = 2f / 3f) {
-    fun encode(): String = JSONObject().put("url", url).put("ratio", ratio).toString()
+/** An empty logo uses title text unless the title overlay is explicitly hidden. */
+internal data class ArtworkSelection(val url: String, val ratio: Float = 2f / 3f, val hideTitle: Boolean = false) {
+    fun encode(): String = JSONObject().put("url", url).put("ratio", ratio).put("hideTitle", hideTitle).toString()
     companion object {
         fun decode(raw: String?): ArtworkSelection? = runCatching {
             val json = JSONObject(requireNotNull(raw))
@@ -15,7 +15,7 @@ internal data class ArtworkSelection(val url: String, val ratio: Float = 2f / 3f
                 Regex("file:///android_asset/anime-logos/anilist_[0-9]+\\.png").matches(url))
             val ratio = json.getDouble("ratio").toFloat()
             require(ratio.isFinite() && ratio in .35f..3f)
-            ArtworkSelection(url, ratio)
+            ArtworkSelection(url, ratio, url.isEmpty() && json.optBoolean("hideTitle"))
         }.getOrNull()
     }
 }

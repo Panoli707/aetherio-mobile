@@ -85,7 +85,7 @@ internal class UpdateDownloads(
     }
 
     fun enqueue(update: AppUpdate, automatic: Boolean): Long = updateDownloadOperation {
-        check(validDownload(update) && update.versionCode > installedVersionCode)
+        check(UpdateRepository.isValidDownload(update) && update.versionCode > installedVersionCode)
         cancel()
         val external = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
             ?: throw updateDownloadFailure()
@@ -243,7 +243,7 @@ internal class UpdateDownloads(
             val update = AppUpdate(code.toInt(), json.get("versionName") as String,
                 json.get("releaseUrl") as String, json.get("prerelease") as Boolean,
                 json.get("apkUrl") as String, json.get("sha256") as String, number("size"))
-            check(validDownload(update))
+            check(UpdateRepository.isValidDownload(update))
             id to update
         }
     } catch (error: CancellationException) {
@@ -255,11 +255,7 @@ internal class UpdateDownloads(
 
 private const val APK_MIME = "application/vnd.android.package-archive"
 private const val RECORD_LIMIT = 4096
-private const val MAX_UPDATE_SIZE = 128L * 1024 * 1024
 private val updateDownloadsLock = Any()
-
-private fun validDownload(update: AppUpdate) =
-    update.size in 1..MAX_UPDATE_SIZE && UpdateRepository.isValidDownload(update)
 
 private fun failedSnapshot() = UpdateDownloadSnapshot(UpdateTransferStatus.FAILED, 0, 0)
 private fun updateDownloadFailure() = IOException("Unable to prepare update")
@@ -294,7 +290,7 @@ internal fun verifyUpdateApk(
     ensureActive: () -> Unit
 ): File = updateDownloadOperation {
     check(Looper.myLooper() != Looper.getMainLooper())
-    check(validDownload(update) && update.versionCode > installedVersionCode)
+    check(UpdateRepository.isValidDownload(update) && update.versionCode > installedVersionCode)
     val part = updateCacheFile(context, update.versionCode, "part")
     val apk = updateCacheFile(context, update.versionCode, "apk")
     check(part.parentFile!!.isDirectory || part.parentFile!!.mkdirs())

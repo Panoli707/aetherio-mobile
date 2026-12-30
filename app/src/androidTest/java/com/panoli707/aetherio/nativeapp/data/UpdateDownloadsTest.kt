@@ -115,7 +115,7 @@ class UpdateDownloadsTest {
     }
 
     @Test fun pendingRestoresAllMetadataWithoutContactingDownloadManager() {
-        val candidate = update.copy(prerelease = true)
+        val candidate = update.copy(prerelease = true, size = 134L * 1024 * 1024)
         store(record(candidate))
         assertEquals(42L to candidate, downloads.pending())
         assertEquals(42L to candidate, downloads.pending())
@@ -130,7 +130,7 @@ class UpdateDownloadsTest {
             record(base.copy(releaseUrl = "https://github.com/Other/repo/releases/tag/v-test")),
             record(base.copy(sha256 = "not-a-hash")),
             record(base.copy(size = 0)),
-            record(base.copy(size = 128L * 1024 * 1024 + 1)),
+            record(base.copy(size = 160L * 1024 * 1024 + 1)),
             record(base).put("id", -1),
             record(base).put("id", "42"),
             record(base).put("versionCode", base.versionCode + 0.5),

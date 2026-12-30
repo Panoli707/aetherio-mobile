@@ -159,7 +159,7 @@ class UpdateRepositoryTest {
                 .put("size", 1).put("digest", "sha256:$sha256"))
         ).forEach { assertNull(parse(release().put("assets", it))) }
         assertNull(parse(release().also { it.remove("assets") }))
-        listOf(0, -1, "1", 1.5, true, JSONObject.NULL, 128L * 1024 * 1024 + 1, 3_000_000_000L).forEach { size ->
+        listOf(0, -1, "1", 1.5, true, JSONObject.NULL, 160L * 1024 * 1024 + 1, 3_000_000_000L).forEach { size ->
             val value = release()
             value.getJSONArray("assets").getJSONObject(0).put("size", size)
             assertNull(parse(value))
@@ -168,7 +168,7 @@ class UpdateRepositoryTest {
             assertNull(UpdateRepository.parse(feed(release()).replace("\"size\":12345", "\"size\":$size"), 3))
         }
         assertNull(parse(release().also { it.getJSONArray("assets").getJSONObject(0).remove("size") }))
-        listOf(1L, 128L * 1024 * 1024).forEach { size ->
+        listOf(1L, 134L * 1024 * 1024, 160L * 1024 * 1024).forEach { size ->
             val value = release()
             value.getJSONArray("assets").getJSONObject(0).put("size", size)
             assertEquals(size, parse(value)!!.size)
@@ -248,7 +248,8 @@ class UpdateRepositoryTest {
             val update = parse(release(tag = tag, preview = true))!!
             assertTrue(UpdateRepository.isValidDownload(update))
             assertTrue(UpdateRepository.isValidDownload(update.copy(size = 1L)))
-            assertTrue(UpdateRepository.isValidDownload(update.copy(size = 128L * 1024 * 1024,
+            assertTrue(UpdateRepository.isValidDownload(update.copy(size = 134L * 1024 * 1024)))
+            assertTrue(UpdateRepository.isValidDownload(update.copy(size = 160L * 1024 * 1024,
                 versionCode = Int.MAX_VALUE, versionName = "x".repeat(80),
                 apkUrl = "https://github.com/Panoli707/aetherio-mobile/releases/download/$tag/${"a".repeat(116)}.apk")))
         }
@@ -298,7 +299,7 @@ class UpdateRepositoryTest {
             "$sha256\n", " $sha256").forEach { hash ->
             assertFalse(UpdateRepository.isValidDownload(update.copy(sha256 = hash)))
         }
-        listOf(Long.MIN_VALUE, -1L, 0L, 128L * 1024 * 1024 + 1, 3_000_000_000L, Long.MAX_VALUE).forEach { size ->
+        listOf(Long.MIN_VALUE, -1L, 0L, 160L * 1024 * 1024 + 1, 3_000_000_000L, Long.MAX_VALUE).forEach { size ->
             assertFalse(UpdateRepository.isValidDownload(update.copy(size = size)))
         }
         listOf(Int.MIN_VALUE, -1, 0).forEach { code ->

@@ -132,7 +132,7 @@ internal class UpdateRepository(
 }
 
 private const val UPDATE_BODY_LIMIT = 1024 * 1024
-private const val UPDATE_APK_LIMIT = 128L * 1024 * 1024
+private const val UPDATE_APK_LIMIT = 160L * 1024 * 1024
 private const val UPDATE_RELEASES_BASE = "https://github.com/Panoli707/aetherio-mobile/releases"
 private const val UPDATE_MARKER = "<!-- aetherio-update:"
 private val updateTag = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,119}")

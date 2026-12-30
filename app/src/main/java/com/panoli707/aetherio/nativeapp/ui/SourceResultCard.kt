@@ -46,8 +46,10 @@ internal fun SourceResultCard(source: StreamSource, state: AppState, query: Sour
         else source.name.ifBlank { query.item.title }
     val subtitles = source.subtitles.map { it.lang.trim() }.filter(String::isNotEmpty).distinct()
     val languages = metadata.languages
+    val checking = state.checkingSource?.let { it.addonId == source.addonId && it.id == source.id } == true
+    val unavailable = state.unavailableSource?.let { it.addonId == source.addonId && it.id == source.id } == true
     Surface(onClick = { onPlay(source, if (source.isTorrent) VideoFormat.AUTO else source.format) },
-        enabled = source.playable, color = Ink.copy(alpha = .60f), shape = RoundedCornerShape(20.dp),
+        enabled = source.playable && state.checkingSource == null, color = Ink.copy(alpha = .60f), shape = RoundedCornerShape(20.dp),
         border = BorderStroke(1.dp, Cream.copy(alpha = .12f)),
         modifier = Modifier.fillMaxWidth().testTag("source:${source.addonId}:${source.id}").semantics {
             contentDescription = "Seleccionar fuente $title, proveedor ${source.providerName}"
@@ -58,6 +60,11 @@ internal fun SourceResultCard(source: StreamSource, state: AppState, query: Sour
                 Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Text("Presentado por ${source.providerName}", color = Cream, style = MaterialTheme.typography.labelLarge,
                      maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (checking || unavailable) Text(
+                    if (checking) "Comprobando reproducción…" else "No se pudo iniciar. Toca para reintentar.",
+                    color = Muted, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                )
                 if (SourcePreferenceRules.providerKey(source) in state.sourcePreferences.favoriteProviders)
                     Text("Proveedor favorito", color = Accent, style = MaterialTheme.typography.labelSmall)
                 val facts = listOfNotNull(metadata.size?.let { "Tamaño: $it" }, metadata.indexer?.let { "Fuente: $it" },

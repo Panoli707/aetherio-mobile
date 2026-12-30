@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.json.JSONArray
 import org.json.JSONObject
 
 data class HubProvider(
@@ -20,7 +21,8 @@ data class HubProvider(
     val timeoutMs: Long = 55_000,
     val attempts: Int = 2,
     val filterMode: String? = null,
-    val filterPrefixes: List<String> = emptyList()
+    val filterPrefixes: List<String> = emptyList(),
+    val alternateStreams: Map<String, Set<String>> = emptyMap()
 )
 
 internal object ProviderHubDirectory {
@@ -62,7 +64,7 @@ internal object ProviderHubDirectory {
             }
             val resources = fallback.getJSONArray("resources")
             val hasStreams = (0 until resources.length()).any { resources.opt(it) == "stream" || resources.optJSONObject(it)?.optString("name") == "stream" }
-            val streamResources = org.json.JSONArray()
+            val streamResources = JSONArray()
             for (i in 0 until resources.length()) {
                 if (resources.opt(i) == "stream") streamResources.put("stream")
                 else resources.optJSONObject(i)?.takeIf { it.optString("name") == "stream" }?.let { resource ->
@@ -89,8 +91,29 @@ internal object ProviderHubDirectory {
                 require(number.toDouble() == number.toLong().toDouble() && number.toLong() in range)
                 number.toLong()
             }
+            fun JSONArray.values() = (0 until length()).map(::getString).toSet()
+            val rootPrefixes = prefixes?.values().orEmpty()
+            val declared = fallback.getJSONArray("types").values()
+            val forced = entry.optJSONArray("streamRequestTypes")?.values().orEmpty()
+            val supportedRoutes = (if (forced.isEmpty()) declared else declared intersect forced)
+                .intersect(setOf("movie", "series", "tv", "anime"))
+            val alternateStreams = supportedRoutes.associateWith { type ->
+                buildSet {
+                    for (i in 0 until streamResources.length()) {
+                        val resource = streamResources.optJSONObject(i)
+                        if (resource?.optJSONArray("types")?.values()?.contains(type) == false) continue
+                        val resourcePrefixes = resource?.optJSONArray("idPrefixes")?.values().orEmpty()
+                        for (prefix in listOf("tt", "tmdb:")) {
+                            val rootAllows = rootPrefixes.isEmpty() || rootPrefixes.any(prefix::startsWith)
+                            val resourceAllows = resourcePrefixes.isEmpty() || resourcePrefixes.any(prefix::startsWith)
+                            val explicit = rootPrefixes.any(prefix::startsWith) || resourcePrefixes.any(prefix::startsWith)
+                            if (rootAllows && resourceAllows && (prefix == "tt" || explicit)) add(prefix)
+                        }
+                    }
+                }
+            }
             HubProvider(id, name, logo, config, flag("enabledByDefault", true), hidden,
-                bounded("streamTimeoutMs", 55_000, 1_000L..60_000L), bounded("streamAttempts", 2, 1L..2L).toInt(), mode, filterPrefixes)
+                bounded("streamTimeoutMs", 55_000, 1_000L..60_000L), bounded("streamAttempts", 2, 1L..2L).toInt(), mode, filterPrefixes, alternateStreams)
         }
     }
 

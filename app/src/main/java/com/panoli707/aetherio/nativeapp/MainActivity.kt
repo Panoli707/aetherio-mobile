@@ -205,7 +205,7 @@ class MainActivity : ComponentActivity() {
                 onDismissSources = model::dismissSources,
                 onUpdateAction = updateModel::onAction,
                 onAutomaticUpdatesChange = updateModel::setAutomatic,
-                onPlaySource = launchSource,
+                onPlaySource = { source, format -> model.verifySourceForPlayback(source) { launchSource(source, format) } },
                 onOpenVideo = { url, format, watchTarget ->
                     try {
                         val validated = MediaUrlPolicy.validate(url)

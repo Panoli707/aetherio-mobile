@@ -22,7 +22,7 @@ class HomePreferencesStoreTest {
             val store = HomePreferencesStore(isolated)
             assertEquals(HomePreferences(), store.load())
             val value = HomePreferences(HomeContentPreference.ANIME, true, true,
-                listOf("tmdb.top_series", "mal.top_anime"), setOf("tmdb.top_movie"))
+                false, listOf("tmdb.top_series", "mal.top_anime"), setOf("tmdb.top_movie"))
             assertTrue(store.save(value))
             assertEquals(value, HomePreferencesStore(isolated).load())
             assertTrue(store.save(HomePreferences()))

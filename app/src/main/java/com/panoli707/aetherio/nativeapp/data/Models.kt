@@ -155,5 +155,7 @@ data class AppState(
     val sourcePreferences: SourcePreferences = SourcePreferences(),
     val sourcesLoading: Boolean = false,
     val sources: List<StreamSource> = emptyList(),
-    val sourceError: String? = null
+    val sourceError: String? = null,
+    val checkingSource: StreamSource? = null,
+    val unavailableSource: StreamSource? = null
 )

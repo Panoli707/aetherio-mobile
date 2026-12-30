@@ -60,7 +60,10 @@ internal object SourceProtocol {
 
     fun addonId(url: HttpUrl): String = hash(url.toString())
 
-    internal fun root(raw: String, limit: Int, collectionLimit: Int = LIST_LIMIT): JSONObject {
+    internal fun root(raw: String, limit: Int, collectionLimit: Int = LIST_LIMIT): JSONObject =
+        jsonValue(raw, limit, collectionLimit) as? JSONObject ?: invalid()
+
+    private fun jsonValue(raw: String, limit: Int, collectionLimit: Int): Any {
         if (raw.length > limit || raw.toByteArray(Charsets.UTF_8).size > limit) invalid()
         // Bound nesting and every collection before org.json allocates its object tree.
         val separators = IntArray(32)
@@ -86,7 +89,7 @@ internal object SourceProtocol {
         if (quoted || depth != 0) invalid()
         val parser = JSONTokener(raw)
         val value = parser.nextValue()
-        if (value !is JSONObject || parser.nextClean() != '\u0000') invalid()
+        if (parser.nextClean() != '\u0000') invalid()
         return value
     }
 
@@ -213,8 +216,29 @@ internal object SourceProtocol {
                 videoId = "$id:$season:$episode"
             }
         }
+        streamEndpoint(addon, type, videoId)
+    }
+
+    fun alternateEndpoints(provider: HubProvider, query: SourceQuery): List<HttpUrl> = checked {
+        val config = provider.config ?: return@checked emptyList()
+        val canonical = endpoint(config, query) ?: return@checked emptyList()
+        val canonicalId = canonical.pathSegments.last().removeSuffix(".json")
+        val imdbId = canonicalId.substringBefore(':')
+        val suffix = canonicalId.removePrefix(imdbId)
+        val tmdbId = query.item.id.takeIf { query.item.source == CatalogSource.TMDB && it.matches(Regex("[0-9]{1,12}")) }
+        val movie = query.item.type == MediaType.MOVIE
+        provider.alternateStreams.flatMap { (type, prefixes) ->
+            if (movie && type != "movie" || !movie && type !in setOf("series", "tv", "anime")) return@flatMap emptyList()
+            buildList {
+                if ("tt" in prefixes) add(streamEndpoint(config, type, canonicalId))
+                if ("tmdb:" in prefixes && tmdbId != null) add(streamEndpoint(config, type, "tmdb:$tmdbId$suffix"))
+            }
+        }.distinct().filter { it != canonical }
+    }
+
+    private fun streamEndpoint(addon: AddonConfig, type: String, videoId: String): HttpUrl {
         val base = manifestUrl(addon.manifestUrl)
-        base.newBuilder().removePathSegment(base.pathSize - 1)
+        return base.newBuilder().removePathSegment(base.pathSize - 1)
             .addPathSegment("stream").addPathSegment(type).addPathSegment("$videoId.json").build()
             .also { if (it.toString().length > URL_LIMIT) invalid() }
     }
@@ -278,9 +302,15 @@ internal object SourceProtocol {
         val managed = hub || addon.hubManaged
         val desktopTransport = managed || DesktopSources.providers.any { it.manifestUrl == addon.manifestUrl }
         // Aggregators regularly exceed 200 results. Keep byte/nesting limits and bounded child lists.
-        val json = root(raw, STREAM_LIMIT, if (managed) 2000 else LIST_LIMIT)
-        val values = if (managed) json.optJSONArray("streams")?.takeIf { it.length() <= 2000 } ?: invalid()
-            else array(json, "streams")
+        val values = if (managed) {
+            val payload = jsonValue(raw, STREAM_LIMIT, 2000)
+            val streams = when (payload) {
+                is JSONObject -> payload.optJSONArray("streams") ?: payload.optJSONArray("addonStreams")
+                is JSONArray -> payload
+                else -> null
+            }
+            streams?.takeIf { it.length() <= 2000 } ?: invalid()
+        } else array(root(raw, STREAM_LIMIT), "streams")
         val sources = linkedMapOf<String, StreamSource>()
         var unsupported = 0
         for (index in 0 until values.length()) {

@@ -2,6 +2,8 @@ package com.panoli707.aetherio.nativeapp.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -42,6 +44,23 @@ internal class SourceRepository(client: OkHttpClient = DEFAULT, requestTimeoutMs
         val url = SourceProtocol.endpoint(config, query) ?: return@withContext SourceResult(emptyList())
         fetch(url, SourceProtocol.STREAM_LIMIT) { SourceProtocol.streams(it, config) }
     }
+
+    suspend fun sources(provider: HubProvider, query: SourceQuery, publish: (SourceResult) -> Unit) =
+        coroutineScope {
+            val config = provider.config ?: return@coroutineScope
+            val primary = SourceProtocol.endpoint(config, query) ?: return@coroutineScope
+            val urls = listOf(primary) + SourceProtocol.alternateEndpoints(provider, query)
+            urls.map { url -> async {
+                try {
+                    val result = withContext(Dispatchers.IO) {
+                        fetch(url, SourceProtocol.STREAM_LIMIT) { SourceProtocol.streams(it, config) }
+                    }
+                    publish(ProviderHubDirectory.filter(provider, result))
+                    true
+                } catch (error: CancellationException) { throw error }
+                catch (_: Exception) { false }
+            } }.let { requests -> if (requests.map { it.await() }.none { it }) throw failure() }
+        }
 
     suspend fun document(url: String, revalidate: Boolean = false): String = withContext(Dispatchers.IO) {
         fetch(SourceProtocol.httpsUrl(url), SourceProtocol.MANIFEST_LIMIT, revalidate) { it }

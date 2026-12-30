@@ -58,6 +58,9 @@ internal fun HomeDesignSettings(state: AppState, onChange: (HomePreferences) -> 
     }
     DesignToggle("Pósteres horizontales", "Solo afecta a los catálogos de Inicio; Continuar viendo conserva su formato.",
         preferences.horizontalPosters, { onChange(preferences.copy(horizontalPosters = it)) }, "designPosters", enabled)
+    DesignToggle("Reproducir intros de plataformas", "Muestra una vez por sesión el video de Netflix, HBO Max y las demás plataformas al abrir su catálogo.",
+        preferences.playStreamingPlatformIntros,
+        { onChange(preferences.copy(playStreamingPlatformIntros = it)) }, "designPlatformIntros", enabled)
     Text("Reordenar los catálogos", style = MaterialTheme.typography.titleLarge,
         modifier = Modifier.semantics { heading() })
     Text("Oculta filas o cambia su posición. Los catálogos nuevos se añadirán al final de tus preferencias.",

@@ -148,6 +148,31 @@ class ProviderHubDirectoryTest {
         assertThrows(IllegalArgumentException::class.java) { SourceProtocol.streams(body(350), config.copy(hubManaged = false)) }
     }
 
+    @Test fun managedAggregatorsAcceptTheSameResponseShapesAsDesktop() {
+        val config = ProviderHubDirectory.parse(directory(entry())).single().config!!
+        val rows = """[{"url":"https://cdn.example/episode.mp4"}]"""
+        val expected = SourceProtocol.streams("""{"streams":$rows}""", config)
+        assertEquals(1, expected.sources.size)
+        assertEquals(expected, SourceProtocol.streams(rows, config))
+        assertEquals(expected, SourceProtocol.streams("""{"addonStreams":$rows}""", config))
+        assertThrows(IllegalArgumentException::class.java) { SourceProtocol.streams(rows, config.copy(hubManaged = false)) }
+    }
+
+    @Test fun episodeAlternatesUseDeclaredRoutesAndPreserveTheEpisodeAndManifestQuery() {
+        val entry = entry(path = "https://bridge.example/config/manifest.json?mode=fixture", types = "series")
+        val fallback = entry.getJSONObject("manifestFallback")
+        fallback.put("types", JSONArray(listOf("series", "tv", "movie")))
+        fallback.put("idPrefixes", JSONArray(listOf("tt", "tmdb:")))
+        fallback.put("resources", JSONArray("""[{"name":"stream","types":["series"],"idPrefixes":["tt","tmdb:"]},{"name":"stream","types":["tv"],"idPrefixes":["tt"]}]"""))
+        val provider = ProviderHubDirectory.parse(directory(entry)).single()
+        val query = SourceQuery(MediaItem("1399", MediaType.SERIES, "Fixture", imdbId = "tt0944947"), 1, 1)
+        val urls = SourceProtocol.alternateEndpoints(provider, query)
+        assertEquals(setOf("series/tmdb:1399:1:1.json", "tv/tt0944947:1:1.json"),
+            urls.map { it.pathSegments.takeLast(2).joinToString("/") }.toSet())
+        assertTrue(urls.all { it.queryParameter("mode") == "fixture" })
+        assertTrue(SourceProtocol.alternateEndpoints(provider, query.copy(episode = null)).isEmpty())
+    }
+
     @Test fun runtimeProvidersPublishEvenIfTheAddonDirectoryFailsAndMarkTheSnapshotPartial() = runBlocking {
         var failDirectory = false
         var failManifest = false

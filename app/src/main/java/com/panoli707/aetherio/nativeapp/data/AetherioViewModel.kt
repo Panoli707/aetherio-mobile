@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.panoli707.aetherio.nativeapp.BuildConfig
+import com.panoli707.aetherio.nativeapp.player.SourcePlaybackCheck
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -33,6 +34,8 @@ class AetherioViewModel(application: Application) : AndroidViewModel(application
     private val history = WatchHistoryRepository.get(application)
     private val sourceRepository = SourceRepository()
     private val hubRepository = SourceRepository(requestTimeoutMs = 45_000, attempts = 2)
+    private val sourcePlaybackCheck by lazy { SourcePlaybackCheck(app, app.torrentSessions) }
+    private var sourceCheckJob: Job? = null
     private val hubDirectoryPreferences = application.getSharedPreferences("aetherio_hub_directory", 0)
     private val hubDirectory = ProviderHubDirectoryRepository(
         readCache = { hubDirectoryPreferences.getString("public_directory_v1", null) },
@@ -681,15 +684,29 @@ class AetherioViewModel(application: Application) : AndroidViewModel(application
 
     fun dismissSources() {
         sourceJob?.cancel()
-        mutableState.update { it.copy(sourceQuery = null, sources = emptyList(), sourcesLoading = false, sourceError = null, downloadSelection = emptyList()) }
+        sourceCheckJob?.cancel()
+        mutableState.update { it.copy(sourceQuery = null, sources = emptyList(), sourcesLoading = false, sourceError = null,
+            checkingSource = null, unavailableSource = null, downloadSelection = emptyList()) }
+    }
+
+    internal fun verifySourceForPlayback(source: StreamSource, onReady: () -> Unit) {
+        if (state.value.sourceQuery == null || sourceCheckJob?.isActive == true) return
+        mutableState.update { it.copy(checkingSource = source, unavailableSource = null) }
+        sourceCheckJob = viewModelScope.launch {
+            val ready = sourcePlaybackCheck.canStart(source)
+            ensureActive()
+            mutableState.update { it.copy(checkingSource = null, unavailableSource = source.takeUnless { ready }) }
+            if (ready) onReady()
+        }
     }
 
     fun requestSources(item: MediaItem, season: Int?, episode: Int?) {
         sourceJob?.cancel()
+        sourceCheckJob?.cancel()
         val normalized = SeriesIdentity.index.target(WatchTarget(item, season, episode))
         val query = SourceQuery(normalized.item, normalized.season, normalized.episode)
         mutableState.update { it.copy(sourceQuery = query, sources = emptyList(), sourcesLoading = true,
-            sourceError = null, desktopSourceErrors = emptySet()) }
+            sourceError = null, checkingSource = null, unavailableSource = null, desktopSourceErrors = emptySet()) }
         sourceJob = viewModelScope.launch {
             try {
                 if (!LibraryCatalog.releaseAllowed(state.value, WatchTarget(item, season, episode))) {
@@ -724,8 +741,8 @@ class AetherioViewModel(application: Application) : AndroidViewModel(application
                         sourceError = "Falta una correspondencia IMDb válida para consultar Provider Hub. No se inventará un identificador. AnimeAV1 nativo permanece como opción explícita en Ajustes.") }
                     return@launch
                 }
-                val resolved = query.copy(item = media)
-                mutableState.update { it.copy(sourceQuery = resolved) }
+                 val resolved = query.copy(item = media)
+                 mutableState.update { it.copy(sourceQuery = resolved) }
                 var failures = 0
                 // All IMDb addons must receive the same converted episode. Share the conversion,
                 // otherwise parallel provider requests can repeat metadata work and disagree.
@@ -738,14 +755,15 @@ class AetherioViewModel(application: Application) : AndroidViewModel(application
                     (if (ProviderHub.isHub(addon)) hubRepository else sourceRepository).sources(addon, standardQuery.await().getOrThrow()) } } +
                     compatibleDesktop.map { provider -> provider.id to suspend {
                          desktopSourceRepository.sources(provider.id, if (provider.id == "animeav1") repository.providerQuery(resolved, true) else standardQuery.await().getOrThrow()) } }
-                suspend fun lookup(desktopId: String?, request: suspend () -> SourceResult) {
-                    try {
-                        val result = request()
-                        ensureActive()
-                        mutableState.update { current ->
-                            if (current.sourceQuery?.key != resolved.key) current else current.copy(
-                                sources = SourceMetadata.merge(current.sources, hubDirectory.state.value.decorate(result.sources)))
-                        }
+                 fun publish(result: SourceResult) {
+                     mutableState.update { current ->
+                         if (current.sourceQuery?.key != resolved.key) current else current.copy(
+                             sources = SourceMetadata.merge(current.sources, hubDirectory.state.value.decorate(result.sources)))
+                     }
+                 }
+                 suspend fun lookup(desktopId: String?, request: suspend () -> Unit) {
+                     try {
+                         request()
                     } catch (e: CancellationException) { throw e }
                     catch (_: Exception) {
                         failures++
@@ -765,14 +783,18 @@ class AetherioViewModel(application: Application) : AndroidViewModel(application
                         }.forEach { provider ->
                             val config = requireNotNull(provider.config)
                             if (queried.add(config.id)) launch { lookup(null) {
-                                ProviderHubDirectory.filter(provider, SourceRepository(requestTimeoutMs = provider.timeoutMs, attempts = provider.attempts)
-                                    .sources(config, standardQuery.await().getOrThrow()))
+                                 SourceRepository(requestTimeoutMs = provider.timeoutMs, attempts = provider.attempts)
+                                     .sources(provider, standardQuery.await().getOrThrow(), ::publish)
                             } }
                         }
                     }
                     // Start integrated/custom/cached providers immediately, not after two directory
                     // round-trips. Freshly published providers join this same query as metadata arrives.
-                    lookups.forEach { (desktopId, request) -> launch { lookup(desktopId, request) } }
+                     lookups.forEach { (desktopId, request) -> launch { lookup(desktopId) {
+                         val result = request()
+                         ensureActive()
+                         publish(result)
+                     } } }
                      if (hasImdb) {
                          queryManaged(hubDirectory.state.value)
                          if (hubDirectory.state.value.stale) {

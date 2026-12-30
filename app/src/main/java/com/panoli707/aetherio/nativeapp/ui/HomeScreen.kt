@@ -98,8 +98,7 @@ internal fun HomeScreen(state: AppState, scroll: LazyListState, pager: PagerStat
             }
         }
         item(key = "streaming-platforms") {
-            CatalogNavigationRow("Explora por plataforma", "streamingPlatforms",
-                DesktopHomeCatalog.platforms.map { "platform:${it.id}" to it.name }, onCategory)
+            StreamingPlatformRow(onCategory)
         }
         if (state.homeError != null) item(key = "error") {
             TimedErrorStatusMessage(if (state.sections.isEmpty()) "No se pudo cargar el catálogo" else "Faltan algunas secciones",

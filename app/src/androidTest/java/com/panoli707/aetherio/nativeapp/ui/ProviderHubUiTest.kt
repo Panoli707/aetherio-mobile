@@ -112,7 +112,10 @@ class ProviderHubUiTest {
         refresh.assertIsDisplayed().performClick()
         assertEquals(before, refresh.fetchSemanticsNode().boundsInRoot)
         compose.runOnIdle { assertEquals(1, refreshes); assertFalse(dismissed.value) }
-        compose.onNodeWithContentDescription("Volver").performClick()
+        compose.onNodeWithContentDescription("Volver").assertDoesNotExist()
+        compose.onNodeWithTag("sourceHeader").performTouchInput {
+            swipe(start = Offset(width * .4f, 4f), end = Offset(width * .4f, height + 200f))
+        }
         compose.onNodeWithTag("sourceGlassPanel").assertDoesNotExist()
         compose.runOnIdle { assertTrue(dismissed.value) }
     }
@@ -131,6 +134,23 @@ class ProviderHubUiTest {
         compose.onNodeWithText("Sin resultados").assertExists()
         compose.onNodeWithContentDescription("Actualizar fuentes").performClick()
         compose.runOnIdle { assertEquals(2, refreshes) }
+    }
+
+    @Test fun checksOnlyTheSelectedSourceWithoutReducingTheProviderCount() {
+        val source = StreamSource("one", "fixture", "Fixture", "Fuente uno", "", "https://cdn.example/one.mp4")
+        val other = source.copy(id = "two", name = "Fuente dos", url = "https://cdn.example/two.mp4")
+        val state = mutableStateOf(AppState(addonsLoading = false, sources = listOf(source, other)))
+        compose.setContent { AetherioTheme {
+            SourceSheet(state.value, query, {}, { item, _ -> state.value = state.value.copy(checkingSource = item) }, {})
+        } }
+        compose.onNodeWithContentDescription("Todas las fuentes, 2").assertExists()
+        compose.onNodeWithTag("source:fixture:one").performClick().assertIsNotEnabled()
+        compose.onNodeWithText("Comprobando reproducción…").assertExists()
+        compose.onNodeWithContentDescription("Todas las fuentes, 2").assertExists()
+        compose.runOnIdle { state.value = state.value.copy(checkingSource = null, unavailableSource = source) }
+        compose.onNodeWithText("No se pudo iniciar. Toca para reintentar.").assertExists()
+        compose.onNodeWithTag("source:fixture:one").assertIsEnabled()
+        compose.onNodeWithTag("source:fixture:two").assertIsEnabled()
     }
 
     @Test fun removingFormatPickerKeepsDetectedHttpFormatAndTorrentMetadata() {

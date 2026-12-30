@@ -8,6 +8,7 @@ data class HomePreferences(
     val content: HomeContentPreference = HomeContentPreference.BOTH,
     val animeFirst: Boolean = false,
     val horizontalPosters: Boolean = false,
+    val playStreamingPlatformIntros: Boolean = true,
     val catalogOrder: List<String> = emptyList(),
     val hiddenCatalogIds: Set<String> = emptySet()
 ) {
@@ -48,11 +49,13 @@ internal class HomePreferencesStore(context: Context) {
         content = HomeContentPreference.entries.firstOrNull { it.name == storage.getString("content", null) } ?: HomeContentPreference.BOTH,
         animeFirst = storage.getBoolean("anime_first", false),
         horizontalPosters = storage.getBoolean("horizontal_posters", false),
+        playStreamingPlatformIntros = storage.getBoolean("play_streaming_platform_intros", true),
         catalogOrder = storage.getString("order", "").orEmpty().split('|').filter(String::isNotBlank).distinct().take(100),
         hiddenCatalogIds = storage.getStringSet("hidden", emptySet()).orEmpty().toSet()
     ) }.getOrDefault(HomePreferences())
     fun save(value: HomePreferences): Boolean = runCatching { storage.edit().putString("content", value.content.name)
         .putBoolean("anime_first", value.animeFirst).putBoolean("horizontal_posters", value.horizontalPosters)
+        .putBoolean("play_streaming_platform_intros", value.playStreamingPlatformIntros)
         .putString("order", value.catalogOrder.distinct().take(100).joinToString("|"))
         .putStringSet("hidden", value.hiddenCatalogIds.toSet()).commit() }.getOrDefault(false)
 }

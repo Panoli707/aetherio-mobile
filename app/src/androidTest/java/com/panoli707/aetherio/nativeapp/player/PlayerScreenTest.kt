@@ -242,7 +242,7 @@ class PlayerScreenTest {
             val format = Format.Builder().setSampleMimeType("audio/mp4a-latm").setLanguage(language)
                 .setLabel("www.proveedor.example").build()
             val group = Tracks.Group(TrackGroup(format), false, intArrayOf(support), booleanArrayOf(selected))
-            return group.audioTrackOption(0, "audio:$number", number)
+            return group.trackOption(0, "audio:$number", number)
         }
 
         compose.runOnIdle {
@@ -257,6 +257,21 @@ class PlayerScreenTest {
         compose.onNodeWithText("Pista 3 (no compatible)").assertIsDisplayed().assertIsNotEnabled()
         compose.onNodeWithText("Inglés").assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(listOf("audio:2"), tracks) }
+    }
+
+    @Test fun subtitleMenuUsesTheLanguageInsteadOfTheProvidersTrackTitle() {
+        fun subtitle(language: String, number: Int): PlayerTrackOption {
+            val format = Format.Builder().setSampleMimeType("text/vtt").setLanguage(language)
+                .setLabel("www.proveedor.example").build()
+            val group = Tracks.Group(TrackGroup(format), false, intArrayOf(C.FORMAT_HANDLED), booleanArrayOf(false))
+            return group.trackOption(0, "text:$number", number)
+        }
+        render(mutableStateOf(playback.copy(subtitleTracks = listOf(subtitle("eng", 1), subtitle("und", 2)))))
+        compose.onNodeWithContentDescription("Subtítulos").performClick()
+        compose.onNodeWithText("www.proveedor.example").assertDoesNotExist()
+        compose.onNodeWithText("Subtítulos 2").assertIsDisplayed()
+        compose.onNodeWithText("Inglés").performClick()
+        compose.runOnIdle { assertEquals(listOf("text:1"), tracks) }
     }
 
     @Test fun aspectModeAndLockSurviveSavedStateRestoration() {

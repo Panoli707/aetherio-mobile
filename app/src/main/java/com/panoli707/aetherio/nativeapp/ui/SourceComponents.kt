@@ -3,6 +3,7 @@ package com.panoli707.aetherio.nativeapp.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -13,7 +14,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
@@ -32,6 +34,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -39,6 +42,7 @@ import androidx.core.view.WindowCompat
 import com.panoli707.aetherio.nativeapp.data.*
 import com.panoli707.aetherio.nativeapp.player.VideoFormat
 import java.net.URI
+import kotlin.math.roundToInt
 
 @Composable
 internal fun AddonsSettings(state: AppState, onAdd: (String) -> Unit, onRemove: (String) -> Unit,
@@ -173,6 +177,9 @@ internal fun SourceSheet(state: AppState, query: SourceQuery, onDismiss: () -> U
             state.sources.filter { it.providerKey == selectedProvider }, state.sourcePreferences)
     }
     val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    val dismiss by rememberUpdatedState(onDismiss)
+    var headerDrag by remember { mutableFloatStateOf(0f) }
+    val dismissDistance = with(LocalDensity.current) { 56.dp.toPx() }
     // The app behind this dialog is blurred on API 31+; older Android keeps a darker translucent tint.
     // Source glass is deliberately lighter than opaque settings panels. Cards provide text contrast.
     val panelAlpha = if (android.os.Build.VERSION.SDK_INT >= 31) .38f else .72f
@@ -180,24 +187,42 @@ internal fun SourceSheet(state: AppState, query: SourceQuery, onDismiss: () -> U
         dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false
     )) {
         SourceSystemBars()
-        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.BottomCenter) {
-            Surface(color = Color.Transparent, contentColor = Cream, modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().fillMaxHeight(.94f)) {
+        val sheetInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+        Box(Modifier.fillMaxSize().windowInsetsPadding(sheetInsets), contentAlignment = Alignment.BottomCenter) {
+            Surface(color = Color.Transparent, contentColor = Cream, modifier = Modifier
+                .offset { IntOffset(0, headerDrag.roundToInt()) }
+                .widthIn(max = 720.dp).fillMaxWidth().fillMaxHeight(.94f)) {
                 Column(Modifier.fillMaxSize().clip(shape)
                     .background(Brush.verticalGradient(listOf(Panel.copy(alpha = panelAlpha), Ink.copy(alpha = panelAlpha + .12f))))
                     .border(1.dp, Cream.copy(alpha = .16f), shape).testTag("sourceGlassPanel")) {
-                    Row(Modifier.fillMaxWidth().padding(start = 14.dp, top = 16.dp, end = 14.dp, bottom = 8.dp).testTag("sourceToolbar"),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SourceToolbarAction("Volver", Icons.AutoMirrored.Filled.ArrowBack, onDismiss)
-                        Column(Modifier.weight(1f)) {
-                            Text(if (state.downloadSelection.isNotEmpty()) "Fuente para descargar" else "Seleccionar fuente", style = MaterialTheme.typography.titleLarge)
-                            Text(query.item.title, color = Cream, style = MaterialTheme.typography.titleMedium,
-                                maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(if (query.season != null && query.episode != null) "Temporada ${query.season} · Episodio ${query.episode}"
-                                else "Fuentes de reproducción", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Column(Modifier.fillMaxWidth().testTag("sourceHeader").pointerInput(dismissDistance) {
+                        detectVerticalDragGestures(
+                            onDragCancel = { headerDrag = 0f },
+                            onDragEnd = {
+                                val shouldDismiss = headerDrag >= dismissDistance
+                                headerDrag = 0f
+                                if (shouldDismiss) dismiss()
+                            }
+                        ) { change, distance ->
+                            change.consume()
+                            headerDrag = (headerDrag + distance).coerceAtLeast(0f)
                         }
-                        SourcePreferenceButton(state.sourcePreferences, state.sources, selectedProvider, onPreferencesChange)
-                        SourceToolbarAction("Actualizar fuentes", Icons.Default.Refresh, onRetry,
-                            enabled = !state.sourcesLoading && !state.addonsLoading, loading = state.sourcesLoading)
+                    }) {
+                        Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp, bottom = 6.dp)
+                            .size(width = 32.dp, height = 4.dp).background(Cream.copy(alpha = .35f), CircleShape))
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp).testTag("sourceToolbar"),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                Text(if (state.downloadSelection.isNotEmpty()) "Fuente para descargar" else "Seleccionar fuente", style = MaterialTheme.typography.titleLarge)
+                                Text(query.item.title, color = Cream, style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(if (query.season != null && query.episode != null) "Temporada ${query.season} · Episodio ${query.episode}"
+                                    else "Fuentes de reproducción", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            }
+                            SourcePreferenceButton(state.sourcePreferences, state.sources, selectedProvider, onPreferencesChange)
+                            SourceToolbarAction("Actualizar fuentes", Icons.Default.Refresh, onRetry,
+                                enabled = !state.sourcesLoading && !state.addonsLoading, loading = state.sourcesLoading)
+                        }
                     }
                     HorizontalDivider(color = Cream.copy(alpha = .10f))
                     if (state.downloadSelection.isNotEmpty()) {

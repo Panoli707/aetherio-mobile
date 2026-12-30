@@ -199,8 +199,9 @@ fun AetherioApp(
                          if (browseTitle != null) {
                              val id = categoryId!!
                              val browse = if (state.browse.id == id) state.browse else com.panoli707.aetherio.nativeapp.data.CatalogBrowseState(id, browseTitle, loading = true)
-                             CatalogBrowseScreen(browse, categoryScroll, browseScroll, closeTop, select,
-                                 { child -> parentCategoryId = id; categoryId = child }, { onBrowse(id, true) })
+                              CatalogBrowseScreen(browse, categoryScroll, browseScroll, closeTop, select,
+                                  { child -> parentCategoryId = id; categoryId = child }, { onBrowse(id, true) },
+                                  state.homePreferences.playStreamingPlatformIntros)
                          } else {
                          Column(Modifier.fillMaxSize()) {
                              ScreenHeader(section?.title ?: "Categoría", closeTop)

@@ -4,7 +4,6 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Color
-import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log as AndroidLog
@@ -25,7 +24,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
@@ -34,8 +32,6 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.util.Log as Media3Log
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
-import androidx.media3.datasource.ResolvingDataSource
-import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
@@ -44,17 +40,15 @@ import com.panoli707.aetherio.nativeapp.data.WatchHistoryRepository
 import com.panoli707.aetherio.nativeapp.data.WatchProgressCodec
 import com.panoli707.aetherio.nativeapp.data.WatchTarget
 import com.panoli707.aetherio.nativeapp.data.SeriesIdentity
+import com.panoli707.aetherio.nativeapp.data.StreamSubtitle
 import com.panoli707.aetherio.nativeapp.AetherioApplication
 import com.panoli707.aetherio.nativeapp.player.torrent.*
-import java.io.IOException
-import java.util.Locale
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import okhttp3.OkHttpClient
 import org.json.JSONArray
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -93,23 +87,6 @@ class VideoActivity : ComponentActivity() {
     private var lastSavedDuration = -1L
     private var sessionReady = false
     private val trackOptions = mutableMapOf<String, Pair<TrackGroup, Int>>()
-
-    private val httpClient by lazy {
-        OkHttpClient.Builder().followRedirects(true).followSslRedirects(true)
-            .addNetworkInterceptor { chain ->
-                try {
-                    if (youtubeRequestValid) YoutubeTrailerResolver.validateUrl(chain.request().url.toString())
-                    else MediaUrlPolicy.validate(chain.request().url.toString(), allowDesktopHttp)
-                }
-                catch (_: IllegalArgumentException) { throw IOException("Destino de video no permitido") }
-                val request = chain.request()
-                val headers = request.headers.names().associateWith { request.header(it).orEmpty() }
-                val allowed = PlaybackHeaders.forDestination(headers, mediaUrl, request.url)
-                val builder = request.newBuilder()
-                (headers.keys - allowed.keys).forEach(builder::removeHeader)
-                chain.proceed(builder.build())
-            }.build()
-    }
 
     private val listener = object : Player.Listener {
         override fun onEvents(active: Player, events: Player.Events) {
@@ -393,16 +370,7 @@ class VideoActivity : ComponentActivity() {
         screen = screen.copy(error = null, buffering = true, videoHeight = 0)
         sessionReady = false
         try {
-            val remoteSource = ResolvingDataSource.Factory(
-                OkHttpDataSource.Factory(httpClient).setDefaultRequestProperties(playbackHeaders)
-            ) { spec ->
-                val validated = try {
-                    if (youtubeRequestValid) YoutubeTrailerResolver.validateUrl(spec.uri.toString())
-                    else MediaUrlPolicy.validate(spec.uri.toString(), allowDesktopHttp)
-                }
-                catch (_: IllegalArgumentException) { throw IOException("Destino de video no permitido") }
-                spec.withUri(Uri.parse(validated))
-            }
+            val remoteSource = PlaybackMedia.dataSource(url, playbackHeaders, allowDesktopHttp, youtubeRequestValid)
             val source = offlineDownload?.factory ?: torrentRoute?.let { TorrentDataSourceFactory(it, remoteSource) } ?: remoteSource
             val active = ExoPlayer.Builder(this).setMediaSourceFactory(DefaultMediaSourceFactory(source)).build()
             player = active
@@ -413,19 +381,16 @@ class VideoActivity : ComponentActivity() {
             active.addListener(listener)
             active.playWhenReady = resumePlayWhenReady
             val mime = trailerMime ?: if (torrentRequest != null) null else VideoFormat.entries.mapNotNull { it.mimeType }.firstOrNull { it == intent.getStringExtra(EXTRA_MIME) }
-            val subtitles = mutableListOf<MediaItem.SubtitleConfiguration>()
+            val subtitles = mutableListOf<StreamSubtitle>()
             val rawSubtitles = intent.getStringExtra(EXTRA_SUBTITLES)
             if (rawSubtitles != null && rawSubtitles.length <= 128 * 1024) runCatching {
                 val array = JSONArray(rawSubtitles)
                 for (i in 0 until minOf(array.length(), 200)) {
                     val sub = array.getJSONObject(i)
-                    val subUrl = MediaUrlPolicy.validate(sub.getString("url"))
-                    val subMime = sub.optString("mimeType").takeIf { it in setOf("text/vtt", "application/x-subrip", "text/x-ssa", "application/ttml+xml") } ?: continue
-                    subtitles.add(MediaItem.SubtitleConfiguration.Builder(Uri.parse(subUrl)).setMimeType(subMime)
-                        .setLanguage(sub.optString("lang").take(80)).setId(sub.optString("id").take(256)).build())
+                    subtitles.add(StreamSubtitle(sub.optString("id"), sub.optString("url"), sub.optString("lang"), sub.optString("mimeType")))
                 }
             }
-            active.setMediaItem(offlineDownload?.media ?: MediaItem.Builder().setUri(url).setMimeType(mime).setSubtitleConfigurations(subtitles).build(),
+            active.setMediaItem(offlineDownload?.media ?: PlaybackMedia.item(url, mime, subtitles),
                 if (mediaIsLive) C.TIME_UNSET else resumePosition)
             active.prepare()
         } catch (_: RuntimeException) {
@@ -515,28 +480,15 @@ class VideoActivity : ComponentActivity() {
             for (index in 0 until group.length) {
                 if (!isAudio && !group.isTrackSupported(index)) continue
                 val id = "${group.type}:$groupIndex:$index"
-                if (isAudio) {
-                    val option = group.audioTrackOption(index, id, audio.size + 1)
-                    if (option.enabled) trackOptions[id] = group.mediaTrackGroup to index
-                    audio.add(option)
-                    continue
-                }
-                val format = group.getTrackFormat(index)
-                val language = format.language?.takeUnless { it == "und" }?.let {
-                    Locale.forLanguageTag(it).getDisplayLanguage(Locale("es")).takeIf(String::isNotBlank)
-                }
-                val label = cleanLabel(format.label) ?: language ?: "Pista ${index + 1}"
-                trackOptions[id] = group.mediaTrackGroup to index
-                subtitles.add(PlayerTrackOption(id, label, group.isTrackSelected(index)))
+                val options = if (isAudio) audio else subtitles
+                val option = group.trackOption(index, id, options.size + 1)
+                if (option.enabled) trackOptions[id] = group.mediaTrackGroup to index
+                options.add(option)
             }
         }
-        val repeatedLabels = audio.groupingBy { it.label }.eachCount()
         screen = screen.copy(
-            audioTracks = audio.mapIndexed { index, option ->
-                if (repeatedLabels.getValue(option.label) > 1) option.copy(label = "${option.label} · Pista ${index + 1}")
-                else option
-            },
-            subtitleTracks = subtitles
+            audioTracks = audio.withDistinctLabels(),
+            subtitleTracks = subtitles.withDistinctLabels()
         )
     }
 
